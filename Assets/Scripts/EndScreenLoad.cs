@@ -5,9 +5,11 @@ using TMPro;
 public class EndScreenLoad : MonoBehaviour
 {
     public TextMeshProUGUI statsSummaryText;
+    private float inputUnlockTime = 0f;
 
     void Start()
     {
+        inputUnlockTime = Time.unscaledTime + 0.6f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         Time.timeScale = 1f;
@@ -20,16 +22,24 @@ public class EndScreenLoad : MonoBehaviour
 
         if (statsSummaryText != null)
         {
-            statsSummaryText.text = ScoreManager.BuildSummaryText(false) + "\n\n<size=15><color=#7E7C76>PRESS ANY KEY OR CLICK TO CONTINUE</color></size>";
+            statsSummaryText.text = ScoreManager.BuildSummaryText(false);
         }
     }
 
     void Update()
     {
-        if (Input.anyKeyDown)
+        if (Time.unscaledTime >= inputUnlockTime && Input.GetKeyDown(KeyCode.Return))
         {
-            LoadStartScene();
+            RetryOperation();
         }
+    }
+
+    public void RetryOperation()
+    {
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        SaveScript.ResetRunState();
+        SceneManager.LoadScene(1);
     }
 
     public void LoadStartScene()

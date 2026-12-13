@@ -7,6 +7,7 @@ public class ResumeMenu : MonoBehaviour
 {
 
     public GameObject Resumemenu;
+    public GameSettingsPanel settingsPanel;
 
     // Start is called before the first frame update
 
@@ -31,7 +32,12 @@ public class ResumeMenu : MonoBehaviour
         {
             if (SaveScript.inventoryOpen) return;
             if (MissionManager.Instance != null && MissionManager.Instance.isOverlayOpen) return;
-            if (SaveScript.inventoryOpen) return;
+
+            if (settingsPanel != null && settingsPanel.IsOpen)
+            {
+                settingsPanel.Close();
+                return;
+            }
 
             if (!SaveScript.isMenuActive)
             {
@@ -46,6 +52,7 @@ public class ResumeMenu : MonoBehaviour
 
     public void resumeMenuOn()
     {
+        if (settingsPanel != null && settingsPanel.IsOpen) settingsPanel.Close();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         if (Resumemenu != null) Resumemenu.SetActive(true);
@@ -55,11 +62,29 @@ public class ResumeMenu : MonoBehaviour
 
     public void resumeMenuOff()
     {
+        if (settingsPanel != null && settingsPanel.IsOpen) settingsPanel.Close();
         if (Resumemenu != null) Resumemenu.SetActive(false);
         Time.timeScale = 1f;
         SaveScript.isMenuActive = false;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    public void OpenSettings()
+    {
+        if (settingsPanel != null)
+        {
+            settingsPanel.Open();
+        }
+    }
+
+    public void ReturnToMainMenu()
+    {
+        Time.timeScale = 1f;
+        SaveScript.ResetRunState();
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        SceneManager.LoadScene(0);
     }
 
     public void resumeByButton()

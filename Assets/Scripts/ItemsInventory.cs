@@ -20,6 +20,8 @@ public class ItemsInventory : MonoBehaviour
     private int choosenItemNo;
 
     public Button[] ItemButtons;
+    public RectTransform selectionFrame;
+    public TextMeshProUGUI equippedBadgeTmp;
     public GameObject useButton;
     public GameObject combinePanel;
     public Text amtsText;
@@ -111,6 +113,17 @@ public class ItemsInventory : MonoBehaviour
         choosenItemNo = ItemNo;
         SetDetailsUI(t, d, "QTY: " + SaveScript.itemAmount[ItemNo]);
 
+        if (selectionFrame != null && ItemButtons != null && ItemNo < ItemButtons.Length && ItemButtons[ItemNo] != null)
+        {
+            RectTransform btnRect = ItemButtons[ItemNo].GetComponent<RectTransform>();
+            if (btnRect != null)
+            {
+                selectionFrame.gameObject.SetActive(true);
+                selectionFrame.anchoredPosition = btnRect.anchoredPosition;
+            }
+        }
+        UpdateEquippedBadge();
+
         if (ItemNo < 2)
         {
             if (useButton != null) useButton.SetActive(false);
@@ -184,6 +197,16 @@ public class ItemsInventory : MonoBehaviour
 
         if (choosenItemNo == 10) UnlockDoor(1);
         else if (choosenItemNo == 11) UnlockDoor(2);
+
+        UpdateEquippedBadge();
+    }
+
+    private void UpdateEquippedBadge()
+    {
+        if (equippedBadgeTmp != null)
+        {
+            equippedBadgeTmp.text = (SaveScript.Itemid == choosenItemNo && SaveScript.itemAmount[choosenItemNo] > 0) ? "EQUIPPED" : "";
+        }
     }
 
     public void AddStamina(int staminaUpdate)

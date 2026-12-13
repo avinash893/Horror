@@ -13,7 +13,7 @@ public class FirstPersonController : MonoBehaviour
     private bool duringCrouchAnim;
     public bool canmove { get; private set; } = true;
 
-    private bool isSprinting => canSprint && Input.GetKey(sprintKey);
+    private bool isSprinting => canSprint && Input.GetKey(sprintKey) && !SaveScript.IsSprintExhausted && FpsStamina >= 20f && (Mathf.Abs(Input.GetAxis("Vertical")) > 0.05f || Mathf.Abs(Input.GetAxis("Horizontal")) > 0.05f);
     private bool shouldJump => Input.GetKey(jumpKey) && characterController.isGrounded;
     private bool shouldCrouch => Input.GetKeyDown(crouchkey) && !duringCrouchAnim && characterController.isGrounded;
 
@@ -130,6 +130,7 @@ public class FirstPersonController : MonoBehaviour
 
     void Awake()
     {
+        HorrorUITheme.LoadAndApplyPrefs();
         playerCamera = GetComponentInChildren<Camera>();
         characterController = GetComponent<CharacterController>();
         Cursor.lockState = CursorLockMode.Locked;
@@ -144,14 +145,7 @@ public class FirstPersonController : MonoBehaviour
         {
             bool fieldLogOpen = MissionManager.Instance != null && MissionManager.Instance.isOverlayOpen;
 
-            if (FpsStamina < 20)
-            {
-                sprintSpeed = walkSpeed;
-            }
-            else
-            {
-                sprintSpeed = RunSpeedAmt;
-            }
+            sprintSpeed = (SaveScript.IsSprintExhausted || FpsStamina < 20f) ? walkSpeed : RunSpeedAmt;
 
             if (InventorySwitchOn == false && !fieldLogOpen && canmove)
             {
@@ -197,10 +191,11 @@ public class FirstPersonController : MonoBehaviour
     {
         if (InventorySwitchOn) return;
 
-        xRot -= Input.GetAxis("Mouse Y") * lookSpeedY;
+        float sens = HorrorUITheme.MouseSensitivity;
+        xRot -= Input.GetAxis("Mouse Y") * lookSpeedY * sens;
         xRot = Mathf.Clamp(xRot, -upperLookLimit, lowerLookLimit);
         playerCamera.transform.localRotation = Quaternion.Euler(xRot, 0, 0);
-        transform.rotation *= Quaternion.Euler(0, Input.GetAxis("Mouse X") * lookSpeedX, 0);
+        transform.rotation *= Quaternion.Euler(0, Input.GetAxis("Mouse X") * lookSpeedX * sens, 0);
     }
 
     private void handleJump()

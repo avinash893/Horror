@@ -12,10 +12,14 @@ public class LoadScene : MonoBehaviour
     public Text loadPercent;
     public Text loadingText;
     public TextMeshProUGUI bestRecordText;
+    public GameSettingsPanel settingsPanel;
+    public TextMeshProUGUI loadingTmp;
+    public TextMeshProUGUI loadPercentTmp;
     private bool isAnimating = false;
 
     void Start()
     {
+        HorrorUITheme.LoadAndApplyPrefs();
         SaveScript.LoadHighScores();
         if (bestRecordText != null)
         {
@@ -24,6 +28,14 @@ public class LoadScene : MonoBehaviour
                 SaveScript.bestDaysSurvived,
                 SaveScript.bestScore
             );
+        }
+    }
+
+    public void OpenSettings()
+    {
+        if (settingsPanel != null)
+        {
+            settingsPanel.Open();
         }
     }
 
@@ -47,13 +59,17 @@ public class LoadScene : MonoBehaviour
         while (operation.progress < 0.9f)
         {
             float targetProgress = Mathf.Clamp01(operation.progress / 0.9f);
-            loadBar.value = Mathf.Lerp(loadBar.value, targetProgress, Time.deltaTime * 5f);
-            loadPercent.text = $"{(loadBar.value * 100):0}%";
+            if (loadBar != null) loadBar.value = Mathf.Lerp(loadBar.value, targetProgress, Time.deltaTime * 5f);
+            float pctVal = loadBar != null ? loadBar.value * 100f : targetProgress * 100f;
+            string pctStr = $"{pctVal:0}%";
+            if (loadPercent != null) loadPercent.text = pctStr;
+            if (loadPercentTmp != null) loadPercentTmp.text = pctStr;
             yield return null;
         }
 
-        loadBar.value = 1f;
-        loadPercent.text = "100%";
+        if (loadBar != null) loadBar.value = 1f;
+        if (loadPercent != null) loadPercent.text = "100%";
+        if (loadPercentTmp != null) loadPercentTmp.text = "100%";
         isAnimating = false;
 
         yield return new WaitForSeconds(1f);
@@ -79,14 +95,16 @@ public class LoadScene : MonoBehaviour
     {
         isAnimating = true;
 
-        string baseText = "Loading";
+        string baseText = "LOADING";
         int dotCount = 0;
 
         while (isAnimating)
         {
-            dotCount = (dotCount + 1) % 4; 
-            loadingText.text = baseText + new string('.', dotCount);
-            yield return new WaitForSeconds(0.5f); 
+            dotCount = (dotCount + 1) % 4;
+            string msg = baseText + new string('.', dotCount);
+            if (loadingText != null) loadingText.text = msg;
+            if (loadingTmp != null) loadingTmp.text = msg;
+            yield return new WaitForSeconds(0.5f);
         }
     }
 }

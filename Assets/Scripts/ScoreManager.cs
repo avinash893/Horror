@@ -86,11 +86,15 @@ public class ScoreManager : MonoBehaviour
         string rank = GetRank(SaveScript.score, SaveScript.daysSurvived);
         return string.Format(
             "{0}\n\n" +
-            "DAYS SURVIVED  :  {1} / 4\n" +
-            "FINAL SCORE  :  {2:N0}\n" +
-            "HIGHEST SCORE  :  {3:N0}\n" +
-            "INFECTED CLEARED  :  {4}  (Runners: {5}  \u00b7  Blasters: {6})\n" +
-            "OPERATION RANK  :  [ {7} ]",
+            "<align=left>" +
+            "<pos=0%><color=#9A968D>DAYS SURVIVED</color><pos=65%><color=#E6E1D6>{1} / 4</color>\n" +
+            "<pos=0%><color=#9A968D>FINAL SCORE</color><pos=65%><color=#E6E1D6>{2:N0}</color>\n" +
+            "<pos=0%><color=#9A968D>BEST SCORE</color><pos=65%><color=#E6E1D6>{3:N0}</color>\n" +
+            "<pos=0%><color=#9A968D>INFECTED CLEARED</color><pos=65%><color=#E6E1D6>{4}</color>\n" +
+            "<pos=0%><color=#9A968D>FAST RUNNERS</color><pos=65%><color=#E6E1D6>{5}</color>\n" +
+            "<pos=0%><color=#9A968D>BLAST ZOMBIES</color><pos=65%><color=#E6E1D6>{6}</color>\n" +
+            "<pos=0%><color=#9A968D>OPERATION GRADE</color><pos=65%><color=#E6E1D6>[ {7} ]</color>" +
+            "</align>",
             victory ? "EXTRACTION CONFIRMED  \u00b7  MISSION COMPLETE" : "QUARANTINE SECTOR  \u00b7  TRANSMISSION TERMINATED",
             SaveScript.daysSurvived,
             SaveScript.score,

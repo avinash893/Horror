@@ -16,6 +16,8 @@ public class MainGui : MonoBehaviour
     public TextMeshProUGUI staminaText;
     public TextMeshProUGUI infectionText;
     public TextMeshProUGUI conditionStatusText;
+    public TextMeshProUGUI staminaStateBadge;
+    public Graphic staminaTrackFrame;
 
     [Header("Legacy UI Text (Fallback)")]
     public Text healthAmt;
@@ -39,6 +41,12 @@ public class MainGui : MonoBehaviour
     private float currentStaminaFill = 1f;
     private float currentInfectionFill = 0f;
 
+    private int lastHealthInt = -1;
+    private int lastStaminaInt = -1;
+    private int lastInfectionInt = -1;
+    private string lastStatusWord = null;
+    private bool? lastExhausted = null;
+
     void Update()
     {
         float targetHealth = Mathf.Clamp01(SaveScript.health / 100f);
@@ -49,27 +57,31 @@ public class MainGui : MonoBehaviour
         currentStaminaFill = Mathf.Lerp(currentStaminaFill, targetStamina, Time.deltaTime * 12f);
         currentInfectionFill = Mathf.Lerp(currentInfectionFill, targetInfection, Time.deltaTime * 5f);
 
+        int healthInt = Mathf.Clamp(Mathf.CeilToInt(SaveScript.health), 0, 100);
+        int staminaInt = Mathf.Clamp(Mathf.CeilToInt(SaveScript.stamina), 0, 100);
+        int infectionInt = Mathf.Clamp(Mathf.CeilToInt(SaveScript.infection), 0, 100);
+
         Color activeHpColor;
         string statusWord;
         if (SaveScript.infection >= 75f)
         {
-            activeHpColor = infectionSevereColor;
+            activeHpColor = HorrorUITheme.Danger;
             statusWord = "INFECTED";
         }
         else if (targetHealth > 0.70f)
         {
-            activeHpColor = healthFineColor;
+            activeHpColor = HorrorUITheme.HealthFine;
             statusWord = "FINE";
         }
         else if (targetHealth > 0.28f)
         {
-            activeHpColor = healthCautionColor;
+            activeHpColor = HorrorUITheme.HealthCaution;
             statusWord = "CAUTION";
         }
         else
         {
             float pulse = 0.78f + Mathf.PingPong(Time.time * 2.6f, 0.22f);
-            activeHpColor = new Color(healthDangerColor.r * pulse, healthDangerColor.g * pulse, healthDangerColor.b * pulse, 1f);
+            activeHpColor = new Color(HorrorUITheme.Danger.r * pulse, HorrorUITheme.Danger.g * pulse, HorrorUITheme.Danger.b * pulse, 1f);
             statusWord = "DANGER";
         }
 
@@ -83,42 +95,97 @@ public class MainGui : MonoBehaviour
 
         if (conditionStatusText != null)
         {
-            conditionStatusText.text = statusWord;
-            conditionStatusText.color = isCritical ? DangerTextColor : BoneTextColor;
+            if (statusWord != lastStatusWord)
+            {
+                conditionStatusText.text = statusWord;
+                lastStatusWord = statusWord;
+            }
+            conditionStatusText.color = isCritical ? HorrorUITheme.Danger : HorrorUITheme.Bone;
         }
 
+        bool isExhausted = SaveScript.IsSprintExhausted || SaveScript.stamina < 20f;
         if (staminaBarFill != null)
         {
             staminaBarFill.fillAmount = currentStaminaFill;
-            staminaBarFill.color = targetStamina < 0.22f ? staminaLowColor : staminaNormalColor;
+            staminaBarFill.color = isExhausted ? HorrorUITheme.StaminaExhausted : HorrorUITheme.StaminaReady;
+        }
+
+        if (staminaTrackFrame != null)
+        {
+            staminaTrackFrame.color = isExhausted
+                ? new Color(HorrorUITheme.StaminaExhausted.r, HorrorUITheme.StaminaExhausted.g, HorrorUITheme.StaminaExhausted.b, 0.55f)
+                : new Color(HorrorUITheme.Bone.r, HorrorUITheme.Bone.g, HorrorUITheme.Bone.b, 0.12f);
+        }
+
+        if (staminaStateBadge != null && (!lastExhausted.HasValue || lastExhausted.Value != isExhausted))
+        {
+            staminaStateBadge.gameObject.SetActive(isExhausted);
+            if (isExhausted)
+            {
+                staminaStateBadge.text = "EXHAUSTED";
+                staminaStateBadge.color = HorrorUITheme.StaminaExhausted;
+            }
+            lastExhausted = isExhausted;
         }
 
         if (infectionBarFill != null)
         {
             infectionBarFill.fillAmount = currentInfectionFill;
-            if (targetInfection < 0.30f) infectionBarFill.color = infectionCleanColor;
-            else if (targetInfection < 0.75f) infectionBarFill.color = infectionWarningColor;
-            else infectionBarFill.color = infectionSevereColor;
+            if (infectionInt <= 0)
+            {
+                infectionBarFill.color = new Color(HorrorUITheme.Muted.r, HorrorUITheme.Muted.g, HorrorUITheme.Muted.b, 0.45f);
+            }
+            else if (infectionInt < 50)
+            {
+                infectionBarFill.color = HorrorUITheme.InfectionLow;
+            }
+            else if (infectionInt < 90)
+            {
+                infectionBarFill.color = HorrorUITheme.InfectionMid;
+            }
+            else
+            {
+                infectionBarFill.color = HorrorUITheme.Danger;
+            }
         }
 
+        if (healthInt != lastHealthInt)
+        {
+            lastHealthInt = healthInt;
+            string hpStr = healthInt.ToString();
+            if (healthText != null) healthText.text = hpStr;
+            if (healthAmt != null) healthAmt.text = hpStr + "%";
+        }
         if (healthText != null)
         {
-            healthText.text = Mathf.CeilToInt(SaveScript.health).ToString();
-            healthText.color = isCritical ? DangerTextColor : BoneTextColor;
+            healthText.color = isCritical ? HorrorUITheme.Danger : HorrorUITheme.Bone;
+        }
+
+        if (staminaInt != lastStaminaInt)
+        {
+            lastStaminaInt = staminaInt;
+            string stamStr = staminaInt.ToString();
+            if (staminaText != null) staminaText.text = stamStr;
+            if (staminaAmt != null) staminaAmt.text = stamStr + "%";
         }
         if (staminaText != null)
         {
-            staminaText.text = Mathf.CeilToInt(SaveScript.stamina).ToString();
-            staminaText.color = BoneTextColor;
+            staminaText.color = isExhausted ? HorrorUITheme.StaminaExhausted : HorrorUITheme.Bone;
+        }
+
+        if (infectionInt != lastInfectionInt)
+        {
+            lastInfectionInt = infectionInt;
+            string infStr = infectionInt + "%";
+            if (infectionText != null) infectionText.text = infStr;
+            if (infectionAmt != null) infectionAmt.text = infStr;
         }
         if (infectionText != null)
         {
-            infectionText.text = Mathf.CeilToInt(SaveScript.infection) + "%";
-            infectionText.color = SaveScript.infection >= 75f ? DangerTextColor : BoneTextColor;
+            if (infectionInt >= 90) infectionText.color = HorrorUITheme.Danger;
+            else if (infectionInt >= 50) infectionText.color = HorrorUITheme.InfectionMid;
+            else if (infectionInt > 0) infectionText.color = HorrorUITheme.InfectionLow;
+            else infectionText.color = HorrorUITheme.Ash;
         }
-
-        if (healthAmt != null) healthAmt.text = SaveScript.health.ToString("F0") + "%";
-        if (staminaAmt != null) staminaAmt.text = SaveScript.stamina.ToString("F0") + "%";
-        if (infectionAmt != null) infectionAmt.text = SaveScript.infection.ToString("F0") + "%";
     }
 }

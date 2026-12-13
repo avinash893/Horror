@@ -75,11 +75,15 @@ public class DaySurvivalManager : MonoBehaviour
 
     [Header("UI - Captions (Radio / Subtitles)")]
     public GameObject captionPanel;
+    public CanvasGroup captionCanvasGroup;
     public TextMeshProUGUI speakerText;
     public TextMeshProUGUI captionBodyText;
+    public TextMeshProUGUI captionToggleStatusText;
+    public Image[] radioSignalBars;
     public bool captionsEnabled = true;
     public float captionDuration = 8f;
     public float typewriterSpeed = 0.022f;
+    private bool isPlayingWalkieTalkie = false;
     private struct RadioDialogueEntry
     {
         public string speaker;
@@ -103,6 +107,11 @@ public class DaySurvivalManager : MonoBehaviour
 
     void Start()
     {
+        HorrorUITheme.LoadAndApplyPrefs();
+        captionsEnabled = HorrorUITheme.CaptionsEnabled;
+        UpdateCaptionToggleStatusText();
+        SetRadioBarsAlpha(0f);
+
         if (playerTransform == null)
         {
             var pGo = GameObject.Find("FPSController");
@@ -165,10 +174,22 @@ public class DaySurvivalManager : MonoBehaviour
         // Toggle caption option with 'C' key (default ON)
         if (Input.GetKeyDown(KeyCode.C))
         {
-            captionsEnabled = !captionsEnabled;
-            if (!captionsEnabled && captionPanel != null)
+            SetCaptionsEnabled(!captionsEnabled);
+            if (ScoreManager.Instance != null)
             {
-                captionPanel.SetActive(false);
+                ScoreManager.Instance.ShowToast(captionsEnabled ? "CAPTIONS ON" : "CAPTIONS OFF");
+            }
+        }
+
+        if (isPlayingWalkieTalkie && captionsEnabled && !SaveScript.isMenuActive && radioSignalBars != null && radioSignalBars.Length > 0)
+        {
+            float now = Time.unscaledTime;
+            for (int i = 0; i < radioSignalBars.Length; i++)
+            {
+                if (radioSignalBars[i] == null) continue;
+                Color c = radioSignalBars[i].color;
+                c.a = 0.25f + 0.75f * Mathf.PingPong(now * (3.0f + i * 1.15f), 1f);
+                radioSignalBars[i].color = c;
             }
         }
 
@@ -506,6 +527,41 @@ public class DaySurvivalManager : MonoBehaviour
         }
     }
 
+    public void SetCaptionsEnabled(bool on)
+    {
+        captionsEnabled = on;
+        HorrorUITheme.SetCaptions(on);
+        UpdateCaptionToggleStatusText();
+
+        if (!captionsEnabled)
+        {
+            if (captionCanvasGroup != null) captionCanvasGroup.alpha = 0f;
+            if (captionPanel != null) captionPanel.SetActive(false);
+            if (radioIndicatorObject != null) radioIndicatorObject.SetActive(false);
+            SetRadioBarsAlpha(0f);
+        }
+    }
+
+    private void UpdateCaptionToggleStatusText()
+    {
+        if (captionToggleStatusText != null)
+        {
+            captionToggleStatusText.text = captionsEnabled ? "[C] CAPTIONS ON" : "[C] CAPTIONS OFF";
+        }
+    }
+
+    private void SetRadioBarsAlpha(float alpha)
+    {
+        if (radioSignalBars == null) return;
+        for (int i = 0; i < radioSignalBars.Length; i++)
+        {
+            if (radioSignalBars[i] == null) continue;
+            Color c = radioSignalBars[i].color;
+            c.a = alpha;
+            radioSignalBars[i].color = c;
+        }
+    }
+
     public void PlayRadioCaption(string speaker, string text, AudioClip voice)
     {
         bool isRadio = !string.IsNullOrEmpty(speaker) && speaker.ToUpper().Contains("CAPTAIN");
@@ -523,8 +579,11 @@ public class DaySurvivalManager : MonoBehaviour
                 dialogueQueueCoroutine = null;
             }
             if (radioAudioSource != null) radioAudioSource.Stop();
+            if (captionCanvasGroup != null) captionCanvasGroup.alpha = 0f;
             if (captionPanel != null) captionPanel.SetActive(false);
             if (radioIndicatorObject != null) radioIndicatorObject.SetActive(false);
+            SetRadioBarsAlpha(0f);
+            isPlayingWalkieTalkie = false;
             isDialogueBusy = false;
         }
 
@@ -563,6 +622,7 @@ public class DaySurvivalManager : MonoBehaviour
         while (dialogueQueue.Count > 0)
         {
             RadioDialogueEntry entry = dialogueQueue.Dequeue();
+            isPlayingWalkieTalkie = entry.isWalkieTalkie;
 
             if (radioIndicatorObject != null)
             {
@@ -585,30 +645,74 @@ public class DaySurvivalManager : MonoBehaviour
                 if (captionPanel != null) captionPanel.SetActive(true);
                 if (speakerText != null) speakerText.text = entry.speaker;
 
+                if (captionCanvasGroup != null)
+                {
+                    captionCanvasGroup.alpha = 0f;
+                    float fadeIn = 0f;
+                    while (fadeIn < 0.14f && captionsEnabled)
+                    {
+                        if (!SaveScript.isMenuActive) fadeIn += Time.unscaledDeltaTime;
+                        captionCanvasGroup.alpha = Mathf.Clamp01(fadeIn / 0.14f);
+                        yield return null;
+                    }
+                    captionCanvasGroup.alpha = captionsEnabled ? 1f : 0f;
+                }
+
                 float typingElapsed = 0f;
-                if (captionBodyText != null)
+                if (captionBodyText != null && captionsEnabled)
                 {
                     captionBodyText.text = entry.text;
                     captionBodyText.maxVisibleCharacters = 0;
+                    captionBodyText.ForceMeshUpdate();
 
-                    int totalVisible = entry.text != null ? entry.text.Length : 0;
+                    int totalVisible = captionBodyText.textInfo != null ? captionBodyText.textInfo.characterCount : 0;
                     for (int i = 0; i <= totalVisible; i++)
                     {
+                        if (!captionsEnabled) break;
+                        while (SaveScript.isMenuActive) yield return null;
                         captionBodyText.maxVisibleCharacters = i;
-                        yield return new WaitForSeconds(typewriterSpeed);
+                        float charTimer = 0f;
+                        while (charTimer < typewriterSpeed && captionsEnabled)
+                        {
+                            if (!SaveScript.isMenuActive) charTimer += Time.unscaledDeltaTime;
+                            yield return null;
+                        }
                         typingElapsed += typewriterSpeed;
                     }
                 }
 
                 float totalDisplay = entry.voice != null ? Mathf.Max(entry.voice.length + 0.65f, captionDuration) : captionDuration;
                 float remaining = Mathf.Max(0.8f, totalDisplay - typingElapsed);
-                yield return new WaitForSeconds(remaining);
+                float holdElapsed = 0f;
+                while (holdElapsed < remaining && captionsEnabled)
+                {
+                    if (!SaveScript.isMenuActive) holdElapsed += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+
+                if (captionCanvasGroup != null && captionsEnabled)
+                {
+                    float startAlpha = captionCanvasGroup.alpha;
+                    float fadeOut = 0f;
+                    while (fadeOut < 0.22f && captionsEnabled)
+                    {
+                        if (!SaveScript.isMenuActive) fadeOut += Time.unscaledDeltaTime;
+                        captionCanvasGroup.alpha = Mathf.Lerp(startAlpha, 0f, Mathf.Clamp01(fadeOut / 0.22f));
+                        yield return null;
+                    }
+                    captionCanvasGroup.alpha = 0f;
+                }
 
                 if (captionPanel != null) captionPanel.SetActive(false);
             }
             else if (entry.voice != null)
             {
-                yield return new WaitForSeconds(entry.voice.length);
+                float voiceElapsed = 0f;
+                while (voiceElapsed < entry.voice.length)
+                {
+                    if (!SaveScript.isMenuActive) voiceElapsed += Time.unscaledDeltaTime;
+                    yield return null;
+                }
             }
 
             if (entry.isWalkieTalkie && entry.voice == null && radioClickOutClip != null && radioAudioSource != null)
@@ -616,12 +720,20 @@ public class DaySurvivalManager : MonoBehaviour
                 radioAudioSource.PlayOneShot(radioClickOutClip, 0.7f);
             }
 
+            isPlayingWalkieTalkie = false;
+            SetRadioBarsAlpha(0f);
+
             if (radioIndicatorObject != null)
             {
                 radioIndicatorObject.SetActive(false);
             }
 
-            yield return new WaitForSeconds(0.75f);
+            float gapElapsed = 0f;
+            while (gapElapsed < 0.75f)
+            {
+                if (!SaveScript.isMenuActive) gapElapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
         }
 
         isDialogueBusy = false;

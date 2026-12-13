@@ -20,6 +20,8 @@ public class WeaponInventory : MonoBehaviour
     private int choosenWeaponNo;
 
     public Button[] weaponButtons;
+    public RectTransform selectionFrame;
+    public TextMeshProUGUI equippedBadgeTmp;
     public GameObject useButtons, combineButton;
     public GameObject CombinePanel, CombineUsebutton;
     public Image[] combineItems;
@@ -110,6 +112,17 @@ public class WeaponInventory : MonoBehaviour
         choosenWeaponNo = weaponNumber;
         SetDetailsUI(t, d, "QTY: " + SaveScript.weaponAmount[weaponNumber]);
 
+        if (selectionFrame != null && weaponButtons != null && weaponNumber < weaponButtons.Length && weaponButtons[weaponNumber] != null)
+        {
+            RectTransform btnRect = weaponButtons[weaponNumber].GetComponent<RectTransform>();
+            if (btnRect != null)
+            {
+                selectionFrame.gameObject.SetActive(true);
+                selectionFrame.anchoredPosition = btnRect.anchoredPosition;
+            }
+        }
+        UpdateEquippedBadge();
+
         bool canCombine = choosenWeaponNo >= 6 && SaveScript.weaponAmount[choosenWeaponNo] > 0;
         if (combineButton != null) combineButton.SetActive(canCombine);
         if (!canCombine && CombinePanel != null) CombinePanel.SetActive(false);
@@ -139,6 +152,7 @@ public class WeaponInventory : MonoBehaviour
             audioPlayer.clip = select;
             audioPlayer.Play();
         }
+        UpdateEquippedBadge();
     }
 
     public void AssignWeapon()
@@ -148,6 +162,15 @@ public class WeaponInventory : MonoBehaviour
         {
             audioPlayer.clip = select;
             audioPlayer.Play();
+        }
+        UpdateEquippedBadge();
+    }
+
+    private void UpdateEquippedBadge()
+    {
+        if (equippedBadgeTmp != null)
+        {
+            equippedBadgeTmp.text = (SaveScript.Weaponid == choosenWeaponNo) ? "EQUIPPED" : "";
         }
     }
 

@@ -185,6 +185,14 @@ public static class HeadlessUICapture
             VerifySceneIntegrity("Assets/Scenes/MainMenu.unity", auditSb);
             CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_MainMenu.png"));
 
+            var loadSceneComp = UnityEngine.Object.FindAnyObjectByType<LoadScene>(FindObjectsInactive.Include);
+            if (loadSceneComp != null && loadSceneComp.settingsPanel != null)
+            {
+                loadSceneComp.settingsPanel.Open();
+                CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_MainMenu_Settings.png"));
+                loadSceneComp.settingsPanel.Close();
+            }
+
             var loadingGo = FindInSceneByName("LoadingScreen");
             if (loadingGo != null)
             {
@@ -204,7 +212,7 @@ public static class HeadlessUICapture
                 var tmp = endStats.GetComponent<TextMeshProUGUI>();
                 if (tmp != null)
                 {
-                    tmp.text = ScoreManager.BuildSummaryText(false) + "\n\n<size=15><color=#7E7C76>PRESS ANY KEY OR CLICK TO CONTINUE</color></size>";
+                    tmp.text = ScoreManager.BuildSummaryText(false);
                 }
             }
             CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_EndScreen.png"));
@@ -215,32 +223,113 @@ public static class HeadlessUICapture
             VerifySceneIntegrity("Assets/Scenes/HorrorScene.unity", auditSb);
             VerifyHorrorSceneBindings(auditSb);
 
-            // 3a. Clean Gameplay HUD
+            // 3a. Clean Gameplay HUD + MultiRes checks
             CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_HUD.png"));
+            CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_MultiRes_1280x720_HUD.png"), 1280, 720);
+            CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_MultiRes_2560x1080_HUD.png"), 2560, 1080);
 
             var mainCanvasGo = FindInSceneByName("Canvas");
             if (mainCanvasGo != null)
             {
+                // 3a-ii. HUD Critical/Exhausted/Infected States
+                var mainGui = mainCanvasGo.GetComponent<MainGui>();
+                if (mainGui != null)
+                {
+                    int prevHp = SaveScript.health;
+                    float prevStam = SaveScript.stamina;
+                    float prevFpsStam = FirstPersonController.FpsStamina;
+                    bool prevExh = SaveScript.IsSprintExhausted;
+                    float prevInf = SaveScript.infection;
+
+                    SaveScript.health = 24;
+                    SaveScript.stamina = 15f;
+                    FirstPersonController.FpsStamina = 15f;
+                    SaveScript.IsSprintExhausted = true;
+                    SaveScript.infection = 65f;
+
+                    SetPrivateField(mainGui, "currentHealthFill", 0.24f);
+                    SetPrivateField(mainGui, "currentStaminaFill", 0.15f);
+                    SetPrivateField(mainGui, "currentInfectionFill", 0.65f);
+                    InvokePrivateMethod(mainGui, "Update");
+
+                    CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_HUD_States.png"));
+
+                    SaveScript.health = prevHp;
+                    SaveScript.stamina = prevStam;
+                    FirstPersonController.FpsStamina = prevFpsStam;
+                    SaveScript.IsSprintExhausted = prevExh;
+                    SaveScript.infection = prevInf;
+                    SetPrivateField(mainGui, "currentHealthFill", Mathf.Clamp01(prevHp / 100f));
+                    SetPrivateField(mainGui, "currentStaminaFill", Mathf.Clamp01(prevStam / 100f));
+                    SetPrivateField(mainGui, "currentInfectionFill", Mathf.Clamp01(prevInf / 100f));
+                    SetPrivateField(mainGui, "lastHealthInt", -1);
+                    SetPrivateField(mainGui, "lastStaminaInt", -1);
+                    SetPrivateField(mainGui, "lastInfectionInt", -1);
+                    SetPrivateField(mainGui, "lastStatusWord", null);
+                    SetPrivateField(mainGui, "lastExhausted", null);
+                    InvokePrivateMethod(mainGui, "Update");
+                }
+
                 // 3b. CaptionPanel + RadioIndicator + CAPTAIN · RADIO
                 var capGo = FindChildRecursive(mainCanvasGo.transform, "CaptionPanel");
                 if (capGo != null)
                 {
                     bool prevCap = capGo.activeSelf;
                     capGo.SetActive(true);
+                    var cg = capGo.GetComponent<CanvasGroup>();
+                    float prevAlpha = cg != null ? cg.alpha : 1f;
+                    if (cg != null) cg.alpha = 1f;
+
                     var radInd = FindChildRecursive(capGo.transform, "RadioIndicator");
                     bool prevRad = radInd != null && radInd.activeSelf;
                     if (radInd != null) radInd.SetActive(true);
+                    var dsm = UnityEngine.Object.FindAnyObjectByType<DaySurvivalManager>(FindObjectsInactive.Include);
+                    if (dsm != null && dsm.radioSignalBars != null)
+                    {
+                        float[] sampleAlphas = { 0.90f, 0.55f, 0.78f };
+                        for (int b = 0; b < dsm.radioSignalBars.Length; b++)
+                        {
+                            if (dsm.radioSignalBars[b] == null) continue;
+                            Color bc = dsm.radioSignalBars[b].color;
+                            bc.a = sampleAlphas[b % sampleAlphas.Length];
+                            dsm.radioSignalBars[b].color = bc;
+                        }
+                    }
+
                     var spkGo = FindChildRecursive(capGo.transform, "SpeakerText");
                     var bodyGo = FindChildRecursive(capGo.transform, "CaptionBodyText");
                     if (spkGo != null && spkGo.GetComponent<TextMeshProUGUI>() != null)
                         spkGo.GetComponent<TextMeshProUGUI>().text = "CAPTAIN  \u00b7  RADIO";
                     if (bodyGo != null && bodyGo.GetComponent<TextMeshProUGUI>() != null)
-                        bodyGo.GetComponent<TextMeshProUGUI>().text = "Listen up. No firearms remain in Sector 1 \u2014 check the Police Armory for melee gear and The Rusty Club for Molotov supplies.";
+                    {
+                        var bTmp = bodyGo.GetComponent<TextMeshProUGUI>();
+                        bTmp.text = "Listen up. No firearms remain in Sector 1 \u2014 check the Police Armory for melee gear and The Rusty Club for Molotov supplies.";
+                        bTmp.maxVisibleCharacters = 9999;
+                    }
 
                     CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_Caption_Radio.png"));
 
                     if (radInd != null) radInd.SetActive(prevRad);
+                    if (cg != null) cg.alpha = prevAlpha;
                     capGo.SetActive(prevCap);
+                }
+
+                // 3b-ii. Pickup Prompt Interact Strip
+                var pickupGo = FindChildRecursive(mainCanvasGo.transform, "PickupPannel");
+                if (pickupGo != null)
+                {
+                    bool prevPick = pickupGo.activeSelf;
+                    pickupGo.SetActive(true);
+                    var ps = UnityEngine.Object.FindAnyObjectByType<PickupScript>(FindObjectsInactive.Include);
+                    if (ps != null)
+                    {
+                        if (ps.mainImage != null && ps.weaponSprite != null && ps.weaponSprite.Length > 1 && ps.weaponSprite[1] != null)
+                            ps.mainImage.sprite = ps.weaponSprite[1];
+                        if (ps.mainTitleTmp != null) ps.mainTitleTmp.text = "Combat Cleaver";
+                        if (ps.actionTmp != null) ps.actionTmp.text = "[E] PICK UP";
+                    }
+                    CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_Pickup_Prompt.png"));
+                    pickupGo.SetActive(prevPick);
                 }
 
                 // 3c. MissionBanner frameless strip
@@ -309,15 +398,21 @@ public static class HeadlessUICapture
                     if (itemGo != null) itemGo.SetActive(false);
                     if (combineGo != null) combineGo.SetActive(true);
                     var wi = weaponGo != null ? weaponGo.GetComponent<WeaponInventory>() : null;
+                    int prevBottleAmt = SaveScript.weaponAmount[7];
                     if (wi != null)
                     {
+                        SaveScript.weaponAmount[7] = 1;
+                        wi.ChooseWeapon(7);
                         if (wi.bigIcon != null && wi.iconOverview != null && wi.iconOverview.Length > 7)
                             wi.bigIcon.sprite = wi.iconOverview[7];
                         if (wi.titleTmp != null) wi.titleTmp.text = "Alcohol Bottle";
                         if (wi.discriptionTmp != null) wi.discriptionTmp.text = "Combine with Rag & Lighter to craft a Molotov Cocktail.";
                         if (wi.amtTmp != null) wi.amtTmp.text = "QTY: 1";
+                        if (wi.equippedBadgeTmp != null) wi.equippedBadgeTmp.text = "";
                     }
                     CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_Inventory_Combine.png"));
+                    SaveScript.weaponAmount[7] = prevBottleAmt;
+                    if (wi != null) wi.ChooseWeapon(0);
 
                     if (weaponGo != null) weaponGo.SetActive(prevW);
                     if (itemGo != null) itemGo.SetActive(prevI);
@@ -325,13 +420,22 @@ public static class HeadlessUICapture
                     invGo.SetActive(prevInv);
                 }
 
-                // 3g. Pause (Resumemenu)
+                // 3g. Pause (Resumemenu) & Pause Settings
                 var pauseGo = FindInSceneByName("Resumemenu");
                 if (pauseGo != null)
                 {
                     bool prevPause = pauseGo.activeSelf;
                     pauseGo.SetActive(true);
                     CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_Pause.png"));
+
+                    var resumeComp = UnityEngine.Object.FindAnyObjectByType<ResumeMenu>(FindObjectsInactive.Include);
+                    if (resumeComp != null && resumeComp.settingsPanel != null)
+                    {
+                        resumeComp.settingsPanel.Open();
+                        CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_Pause_Settings.png"));
+                        resumeComp.settingsPanel.Close();
+                    }
+
                     pauseGo.SetActive(prevPause);
                 }
 
@@ -347,7 +451,7 @@ public static class HeadlessUICapture
                         var sumTmp = sumGo.GetComponent<TextMeshProUGUI>();
                         if (sumTmp != null)
                         {
-                            sumTmp.text = ScoreManager.BuildSummaryText(true) + "\n\n<size=14><color=#7E7C76>PRESS ANY KEY TO RETURN TO MAIN MENU</color></size>";
+                            sumTmp.text = ScoreManager.BuildSummaryText(true);
                         }
                     }
                     CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_Horror_YouWon.png"));
@@ -359,7 +463,7 @@ public static class HeadlessUICapture
             if (!Directory.Exists(toolsDir)) Directory.CreateDirectory(toolsDir);
             string auditPath = Path.Combine(toolsDir, "ui_audit_after.txt");
             File.WriteAllText(auditPath, auditSb.ToString(), Encoding.UTF8);
-            Debug.Log("[HeadlessUICapture] After-audit written to " + auditPath + " and all 12 QA_After_*.png captured.");
+            Debug.Log("[HeadlessUICapture] After-audit written to " + auditPath + " and all QA_After_* & QA_MultiRes_* captures saved.");
         }
         catch (Exception ex)
         {
@@ -526,7 +630,21 @@ public static class HeadlessUICapture
         sb.AppendLine();
     }
 
-    private static void CaptureCameraWithUI(string outputPath)
+    private static void SetPrivateField(object target, string fieldName, object value)
+    {
+        if (target == null) return;
+        var fi = target.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+        if (fi != null) fi.SetValue(target, value);
+    }
+
+    private static void InvokePrivateMethod(object target, string methodName)
+    {
+        if (target == null) return;
+        var mi = target.GetType().GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+        if (mi != null) mi.Invoke(target, null);
+    }
+
+    private static void CaptureCameraWithUI(string outputPath, int width = Width, int height = Height)
     {
         Camera cam = Camera.main;
         bool createdTempCam = false;
@@ -553,7 +671,7 @@ public static class HeadlessUICapture
         }
 
         // Dedicated overlay camera placed far away from 3D geometry so ScreenSpaceOverlay UI
-        // renders cleanly at 1920x1080 without 3D clipping or main-camera PostProcessing tint.
+        // renders cleanly at target resolution without 3D clipping or main-camera PostProcessing tint.
         var uiCamGo = new GameObject("__TempUICaptureCam");
         uiCamGo.transform.position = new Vector3(0f, -50000f, 0f);
         uiCamGo.transform.rotation = Quaternion.identity;
@@ -585,7 +703,7 @@ public static class HeadlessUICapture
             }
         }
 
-        RenderTexture rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
+        RenderTexture rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
         rt.Create();
         RenderTexture prevTarget = cam.targetTexture;
         RenderTexture prevActive = RenderTexture.active;
@@ -594,25 +712,28 @@ public static class HeadlessUICapture
         try
         {
             cam.targetTexture = rt;
+            cam.aspect = (float)width / height;
             cam.Render();
 
             uiCam.targetTexture = rt;
+            uiCam.aspect = (float)width / height;
             Canvas.ForceUpdateCanvases();
             uiCam.Render();
 
             RenderTexture.active = rt;
-            tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+            tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             tex.Apply();
 
             byte[] png = tex.EncodeToPNG();
             File.WriteAllBytes(outputPath, png);
-            Debug.Log("[HeadlessUICapture] Saved " + outputPath + " (" + png.Length + " bytes)");
+            Debug.Log("[HeadlessUICapture] Saved " + outputPath + " (" + width + "x" + height + ", " + png.Length + " bytes)");
         }
         finally
         {
             RenderTexture.active = prevActive;
             cam.targetTexture = prevTarget;
+            cam.ResetAspect();
             uiCam.targetTexture = null;
 
             for (int i = 0; i < backups.Count; i++)

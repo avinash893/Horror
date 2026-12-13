@@ -20,6 +20,7 @@ public class SaveScript : MonoBehaviour
     public static int[] currAmmo = new int[9];
 
     public static float stamina = 100f;
+    public static bool IsSprintExhausted = false;
     public static float infection = 0f;
     public static int health = 100;
     public static int currentDay = 1;
@@ -69,6 +70,7 @@ public class SaveScript : MonoBehaviour
         FirstPersonController.FpsStamina = 100f;
         FirstPersonController.InventorySwitchOn = false;
         stamina = 100f;
+        IsSprintExhausted = false;
         currentDay = 1;
 
         score = 0;
@@ -137,6 +139,7 @@ public class SaveScript : MonoBehaviour
         infection = 0f;
         FirstPersonController.FpsStamina = 100f;
         stamina = 100f;
+        IsSprintExhausted = false;
         currentDay = Mathf.Clamp(currentDay, 1, 4);
         if (currentDay == 1)
         {
@@ -179,7 +182,8 @@ public class SaveScript : MonoBehaviour
         inventoryOpen = FirstPersonController.InventorySwitchOn;
         if (isMenuActive) return;
 
-        bool sprintingNow = Input.GetAxis("Vertical") != 0 && Input.GetKey(KeyCode.LeftShift) && FirstPersonController.FpsStamina > 0.0f && !inventoryOpen;
+        bool hasMoveInput = Mathf.Abs(Input.GetAxis("Vertical")) > 0.05f || Mathf.Abs(Input.GetAxis("Horizontal")) > 0.05f;
+        bool sprintingNow = !IsSprintExhausted && hasMoveInput && Input.GetKey(KeyCode.LeftShift) && FirstPersonController.FpsStamina > 0f && !inventoryOpen;
         if (sprintingNow)
         {
             FirstPersonController.FpsStamina = Mathf.Max(0f, FirstPersonController.FpsStamina - 12f * Time.deltaTime);
@@ -190,6 +194,15 @@ public class SaveScript : MonoBehaviour
             // Regenerate stamina only while not actively sprinting
             FirstPersonController.FpsStamina = Mathf.Min(100f, FirstPersonController.FpsStamina + 6.5f * Time.deltaTime);
             stamina = FirstPersonController.FpsStamina;
+        }
+
+        if (FirstPersonController.FpsStamina <= 0.25f)
+        {
+            IsSprintExhausted = true;
+        }
+        else if (FirstPersonController.FpsStamina >= 20f)
+        {
+            IsSprintExhausted = false;
         }
 
         if (Input.GetMouseButtonDown(0) && stamina > 10 && Weaponid < 4 && !inventoryOpen)

@@ -30,6 +30,11 @@ public class PickupScript : MonoBehaviour
     public Text doorMessage;
     public AudioClip[] pickupSounds;
 
+    [Header("Optional TextMeshPro Fields")]
+    public TextMeshProUGUI mainTitleTmp;
+    public TextMeshProUGUI actionTmp;
+    public TextMeshProUGUI doorMessageTmp;
+
     private RaycastHit gunHit;
     private RaycastHit shotHits;
     private bool showingHoverPrompt = false;
@@ -69,11 +74,14 @@ public class PickupScript : MonoBehaviour
                 {
                     hitSomething = true;
                     objID = (int)target.GetComponent<WeaponType>().chooseWeapon;
+                    string titleStr = (WeaponTitle != null && objID < WeaponTitle.Length) ? WeaponTitle[objID] : "Weapon";
 
+                    if (doorMessageObj != null && doorMessageObj.activeSelf) doorMessageObj.SetActive(false);
                     if (pickupPanel != null && !pickupPanel.activeSelf) pickupPanel.SetActive(true);
                     if (mainImage != null && weaponSprite != null && objID < weaponSprite.Length) mainImage.sprite = weaponSprite[objID];
-                    if (mainTitle != null && WeaponTitle != null && objID < WeaponTitle.Length) mainTitle.text = WeaponTitle[objID];
-                    ShowDoorHint("[E] Pick Up " + (WeaponTitle != null && objID < WeaponTitle.Length ? WeaponTitle[objID] : "Weapon"));
+                    if (mainTitle != null) mainTitle.text = titleStr;
+                    if (mainTitleTmp != null) mainTitleTmp.text = titleStr;
+                    if (actionTmp != null) actionTmp.text = "[E] PICK UP";
 
                     if (Input.GetKeyDown(KeyCode.E))
                     {
@@ -88,11 +96,14 @@ public class PickupScript : MonoBehaviour
                 {
                     hitSomething = true;
                     objID = (int)target.GetComponent<ItemsType>().chooseItem;
+                    string titleStr = (itemTitle != null && objID < itemTitle.Length) ? itemTitle[objID] : "Item";
 
+                    if (doorMessageObj != null && doorMessageObj.activeSelf) doorMessageObj.SetActive(false);
                     if (pickupPanel != null && !pickupPanel.activeSelf) pickupPanel.SetActive(true);
                     if (mainImage != null && itemSprite != null && objID < itemSprite.Length) mainImage.sprite = itemSprite[objID];
-                    if (mainTitle != null && itemTitle != null && objID < itemTitle.Length) mainTitle.text = itemTitle[objID];
-                    ShowDoorHint("[E] Pick Up " + (itemTitle != null && objID < itemTitle.Length ? itemTitle[objID] : "Item"));
+                    if (mainTitle != null) mainTitle.text = titleStr;
+                    if (mainTitleTmp != null) mainTitleTmp.text = titleStr;
+                    if (actionTmp != null) actionTmp.text = "[E] PICK UP";
 
                     if (Input.GetKeyDown(KeyCode.E))
                     {
@@ -107,11 +118,14 @@ public class PickupScript : MonoBehaviour
                 {
                     hitSomething = true;
                     objID = (int)target.GetComponent<AmmoType>().chooseAmmo;
+                    string titleStr = (ammoTitle != null && objID < ammoTitle.Length) ? ammoTitle[objID] : "Ammo";
 
+                    if (doorMessageObj != null && doorMessageObj.activeSelf) doorMessageObj.SetActive(false);
                     if (pickupPanel != null && !pickupPanel.activeSelf) pickupPanel.SetActive(true);
                     if (mainImage != null && ammoSprite != null && objID < ammoSprite.Length) mainImage.sprite = ammoSprite[objID];
-                    if (mainTitle != null && ammoTitle != null && objID < ammoTitle.Length) mainTitle.text = ammoTitle[objID];
-                    ShowDoorHint("[E] Take " + (ammoTitle != null && objID < ammoTitle.Length ? ammoTitle[objID] : "Ammo"));
+                    if (mainTitle != null) mainTitle.text = titleStr;
+                    if (mainTitleTmp != null) mainTitleTmp.text = titleStr;
+                    if (actionTmp != null) actionTmp.text = "[E] TAKE";
 
                     if (Input.GetKeyDown(KeyCode.E))
                     {
@@ -125,6 +139,7 @@ public class PickupScript : MonoBehaviour
                 else if (target.CompareTag("door") && target.GetComponent<DoorType>() != null)
                 {
                     hitSomething = true;
+                    if (pickupPanel != null && pickupPanel.activeSelf) pickupPanel.SetActive(false);
                     SaveScript.doorObj = target;
                     DoorType dt = target.GetComponent<DoorType>();
                     objID = (int)dt.chooseDoor;
@@ -157,6 +172,7 @@ public class PickupScript : MonoBehaviour
                 else if (target.GetComponent<HideSpotInteractable>() != null || target.GetComponentInParent<HideSpotInteractable>() != null)
                 {
                     hitSomething = true;
+                    if (pickupPanel != null && pickupPanel.activeSelf) pickupPanel.SetActive(false);
                     var hsi = target.GetComponent<HideSpotInteractable>() ?? target.GetComponentInParent<HideSpotInteractable>();
                     ShowDoorHint(SaveScript.isHidden ? "[E] Exit Hiding Locker" : "[E] Hide Inside Locker");
                     if (Input.GetKeyDown(KeyCode.E))
@@ -167,6 +183,7 @@ public class PickupScript : MonoBehaviour
                 else if (target.GetComponent<DayBorderGate>() != null || target.GetComponentInParent<DayBorderGate>() != null)
                 {
                     hitSomething = true;
+                    if (pickupPanel != null && pickupPanel.activeSelf) pickupPanel.SetActive(false);
                     var dbg = target.GetComponent<DayBorderGate>() ?? target.GetComponentInParent<DayBorderGate>();
                     ShowDoorHint(dbg.GetInspectPrompt());
                 }
@@ -241,6 +258,7 @@ public class PickupScript : MonoBehaviour
     {
         if (doorMessageObj != null) doorMessageObj.SetActive(true);
         if (doorMessage != null) doorMessage.text = msg;
+        if (doorMessageTmp != null) doorMessageTmp.text = msg;
     }
 
     void PlayPickupSound(int idx)

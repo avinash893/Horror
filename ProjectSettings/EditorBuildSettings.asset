@@ -9,7 +9,7 @@ EditorBuildSettings:
     path: Assets/Scenes/MainMenu.unity
     guid: 24668bc7eaf944d4eb006b4f28b20891
   - enabled: 1
-    path: Assets/Scenes/MyScenes/HorrorScene.unity
+    path: Assets/Scenes/HorrorScene.unity
     guid: 701434fe6605f39439142ba134209fb3
   - enabled: 1
     path: Assets/Scenes/EndScreen.unity

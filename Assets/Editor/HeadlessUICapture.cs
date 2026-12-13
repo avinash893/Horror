@@ -69,8 +69,8 @@ public static class HeadlessUICapture
             CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_Before_EndScreen.png"));
 
             // 3. HorrorScene.unity
-            EditorSceneManager.OpenScene("Assets/Scenes/MyScenes/HorrorScene.unity", OpenSceneMode.Single);
-            DumpSceneUI("Assets/Scenes/MyScenes/HorrorScene.unity", auditSb);
+            EditorSceneManager.OpenScene("Assets/Scenes/HorrorScene.unity", OpenSceneMode.Single);
+            DumpSceneUI("Assets/Scenes/HorrorScene.unity", auditSb);
 
             // 3a. HUD
             CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_Before_Horror_HUD.png"));
@@ -210,9 +210,9 @@ public static class HeadlessUICapture
             CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_After_EndScreen.png"));
 
             // 3. HorrorScene.unity
-            EditorSceneManager.OpenScene("Assets/Scenes/MyScenes/HorrorScene.unity", OpenSceneMode.Single);
-            DumpSceneUI("Assets/Scenes/MyScenes/HorrorScene.unity", auditSb);
-            VerifySceneIntegrity("Assets/Scenes/MyScenes/HorrorScene.unity", auditSb);
+            EditorSceneManager.OpenScene("Assets/Scenes/HorrorScene.unity", OpenSceneMode.Single);
+            DumpSceneUI("Assets/Scenes/HorrorScene.unity", auditSb);
+            VerifySceneIntegrity("Assets/Scenes/HorrorScene.unity", auditSb);
             VerifyHorrorSceneBindings(auditSb);
 
             // 3a. Clean Gameplay HUD
@@ -365,6 +365,54 @@ public static class HeadlessUICapture
         {
             Debug.LogError("[HeadlessUICapture] CaptureAllAfter Failed: " + ex);
             throw;
+        }
+    }
+
+    [MenuItem("Tools/QA/Verify Post-Reorg (Headless)")]
+    public static void VerifyPostReorg()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("=== POST-REORG VERIFICATION (" + DateTime.UtcNow.ToString("u") + ") ===");
+
+        // 1. Check build settings
+        var buildScenes = EditorBuildSettings.scenes;
+        sb.AppendLine("BuildScenesCount=" + buildScenes.Length);
+        bool buildOk = buildScenes.Length == 3
+            && buildScenes[0].enabled && buildScenes[0].path == "Assets/Scenes/MainMenu.unity"
+            && buildScenes[1].enabled && buildScenes[1].path == "Assets/Scenes/HorrorScene.unity"
+            && buildScenes[2].enabled && buildScenes[2].path == "Assets/Scenes/EndScreen.unity";
+        foreach (var bs in buildScenes)
+        {
+            sb.AppendLine("  BuildScene: enabled=" + bs.enabled + " path=" + bs.path + " exists=" + File.Exists(bs.path));
+        }
+
+        // 2. Check moved UI assets load cleanly
+        var matOk = AssetDatabase.LoadAssetAtPath<Material>("Assets/UI/Materials/UI_Clean_TMP.mat") != null;
+        var arrowOk = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Sprites/TacticalPlayerArrow.png") != null;
+        var gradOk = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Sprites/MenuLeftGradient.png") != null;
+        var rtOk = AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/UI/Minimap/MinimapRT.renderTexture") != null;
+        sb.AppendLine("MovedAssets: UI_Clean_TMP=" + matOk + ", TacticalPlayerArrow=" + arrowOk + ", MenuLeftGradient=" + gradOk + ", MinimapRT=" + rtOk);
+
+        // 3. Check each active scene & capture 3 sanity renders
+        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity", OpenSceneMode.Single);
+        VerifySceneIntegrity("Assets/Scenes/MainMenu.unity", sb);
+        CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_Reorg_MainMenu.png"));
+
+        EditorSceneManager.OpenScene("Assets/Scenes/HorrorScene.unity", OpenSceneMode.Single);
+        VerifySceneIntegrity("Assets/Scenes/HorrorScene.unity", sb);
+        VerifyHorrorSceneBindings(sb);
+        CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_Reorg_HorrorHUD.png"));
+
+        EditorSceneManager.OpenScene("Assets/Scenes/EndScreen.unity", OpenSceneMode.Single);
+        VerifySceneIntegrity("Assets/Scenes/EndScreen.unity", sb);
+        CaptureCameraWithUI(Path.Combine(ProjectRoot, "QA_Reorg_EndScreen.png"));
+
+        Debug.Log(sb.ToString());
+
+        if (!buildOk || !matOk || !arrowOk || !gradOk || !rtOk)
+        {
+            Debug.LogError("[VerifyPostReorg] Asset/Build verification failed!");
+            if (Application.isBatchMode) EditorApplication.Exit(1);
         }
     }
 

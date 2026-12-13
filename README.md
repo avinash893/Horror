@@ -1,43 +1,47 @@
-# ☣️ Survival Horror Prototype
+# Outbreak: Four Days to Extraction
 
-A Resident Evil-inspired 3D survival horror game built in Unity (C#). Players must survive as many days as possible against escalating zombie outbreaks while balancing hunger, infection rates, and limited ammunition.
-
----
-
-## 🎮 Core Gameplay Mechanics
-
-### 1. Day-Cycle Survival & Dynamic Zombie Evolution
-- **Multi-Day Outbreak**: Each passing day increases horde density and triggers new zombie mutations.
-- **Adaptive Zombie Archetypes**: Evolving enemy variants with specialized abilities (sprinters, tanks, spitters, and ambushers).
-
-### 2. Survival & Vitals Systems
-- **Infection Rate Management**: Slayed bites and environmental exposure raise infection; administer antivirals and meds to prevent turning.
-- **Hunger & Stamina**: Scavenge food rations and clean water to maintain sprint stamina and physical health.
-
-### 3. Combat & Ballistics
-- **Firearms & Recoil**: Handguns and shotguns with realistic ammo counts, magazine reload cycles, and recoil impulse.
-- **Molotov & Explosive Trajectory**: Custom `LineRenderer` parabolic arc calculating physics trajectory and impact combustion zones.
-- **Animation Pipelines**: Blend tree animation states for ADS (aim-down-sights), weapon sway, firing kickback, and enemy hit-reactions.
-
-### 4. Grid Inventory Management
-- Classic *Resident Evil*-style spatial inventory with item rotation, slot constraints, combining recipes (herbs/chemicals), and quick-slots.
+A 4-day survival horror game built in **Unity (Built-in Render Pipeline)** with **C#**. Survive four escalating waves in the quarantined valley, craft Molotov cocktails to break through infected sector barricades, evade Fast Runners inside hiding lockers, and reach the Northern Lake Extraction Boat.
 
 ---
 
-## 🛠️ Tech Stack & Architecture
-- **Engine**: Unity 3D (Universal Render Pipeline)
-- **Language**: C#
-- **Architecture**: Decoupled Event-driven gameplay systems, State Machine AI controllers, ScriptableObject-driven item data.
+## Project Structure
+
+```text
+├── Assets/
+│   ├── Audio/
+│   │   ├── Dialogue/       # Captain walkie-talkie & Recruit voiceovers + SFX
+│   │   └── Music/          # Ambient horror tracks
+│   ├── Editor/             # Unity Editor build, UI overhaul & headless QA tools
+│   ├── Models/AAA/         # Custom Blender PBR props (hide lockers, signs, chain gate)
+│   ├── Resources/          # Runtime-loaded explosion VFX prefabs
+│   ├── Scenes/             # Build scenes: MainMenu, HorrorScene, EndScreen
+│   ├── Scripts/            # Core gameplay, AI, survival day loop & UI C# scripts
+│   ├── ThirdParty/         # Asset store packs & base HorrorSurvivalKit environment
+│   ├── UI/                 # Active UI sprites, TMP shadow materials & minimap assets
+│   └── VFX/                # Procedural fire & smoke particle prefabs
+├── Docs/                   # Cover art & documentation media
+├── Packages/               # Unity package manifest
+├── ProjectSettings/        # Unity project & build settings
+└── Tools/                  # Python Blender prop builder & dialogue audio generator
+```
 
 ---
 
-## 🚀 Controls
+## Build Scenes
+1. `Assets/Scenes/MainMenu.unity`
+2. `Assets/Scenes/HorrorScene.unity`
+3. `Assets/Scenes/EndScreen.unity`
+
+---
+
+## Controls
 | Action | Input |
 |---|---|
-| Move | `W / A / S / D` |
-| Aim / Fire | `Right Click` / `Left Click` |
-| Molotov Arc | `Hold G` (aim with LineRenderer), Release to throw |
-| Inventory | `Tab` / `I` |
-| Reload | `R` |
-| Sprint | `Left Shift` |
-| Interact / Scavenge | `E` |
+| Move / Sprint | `W A S D` / `Left Shift` |
+| Attack / Aim | `Left Click` / `Right Click` |
+| Interact / Hide / Pickup | `E` |
+| Craft Molotov | `M` |
+| Inventory | `I` |
+| Field Log / Objectives | `Tab` |
+| Toggle Subtitles | `C` |
+| Pause | `Esc` |

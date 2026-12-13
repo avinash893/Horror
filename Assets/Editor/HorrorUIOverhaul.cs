@@ -33,9 +33,9 @@ public static class HorrorUIOverhaul
         }
 
         Font libLegacyFont = AssetDatabase.LoadAssetAtPath<Font>(
-            "Assets/Scenes/Horror Survival 2022/Assets/Standard Assets/Fonts/OpenSans/OpenSansRegular.ttf");
+            "Assets/ThirdParty/HorrorSurvivalKit/Standard Assets/Fonts/OpenSans/OpenSansRegular.ttf");
         Font boldLegacyFont = AssetDatabase.LoadAssetAtPath<Font>(
-            "Assets/Scenes/Horror Survival 2022/Assets/Standard Assets/Fonts/OpenSans/OpenSansSemibold.ttf");
+            "Assets/ThirdParty/HorrorSurvivalKit/Standard Assets/Fonts/OpenSans/OpenSansSemibold.ttf");
         if (libLegacyFont == null)
         {
             libLegacyFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Fonts/LiberationSans.ttf");
@@ -58,12 +58,12 @@ public static class HorrorUIOverhaul
 
     private static Material EnsureCleanTmpShadowMaterial(TMP_FontAsset fontAsset)
     {
-        if (!AssetDatabase.IsValidFolder("Assets/Materials"))
-        {
-            AssetDatabase.CreateFolder("Assets", "Materials");
-        }
+        if (!AssetDatabase.IsValidFolder("Assets/UI"))
+            AssetDatabase.CreateFolder("Assets", "UI");
+        if (!AssetDatabase.IsValidFolder("Assets/UI/Materials"))
+            AssetDatabase.CreateFolder("Assets/UI", "Materials");
 
-        string matPath = "Assets/Materials/UI_Clean_TMP.mat";
+        string matPath = "Assets/UI/Materials/UI_Clean_TMP.mat";
         Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
         if (mat == null)
         {
@@ -88,12 +88,12 @@ public static class HorrorUIOverhaul
 
     private static Sprite EnsureTacticalPlayerArrowSprite()
     {
-        if (!AssetDatabase.IsValidFolder("Assets/Textures"))
-            AssetDatabase.CreateFolder("Assets", "Textures");
-        if (!AssetDatabase.IsValidFolder("Assets/Textures/UI"))
-            AssetDatabase.CreateFolder("Assets/Textures", "UI");
+        if (!AssetDatabase.IsValidFolder("Assets/UI"))
+            AssetDatabase.CreateFolder("Assets", "UI");
+        if (!AssetDatabase.IsValidFolder("Assets/UI/Sprites"))
+            AssetDatabase.CreateFolder("Assets/UI", "Sprites");
 
-        string assetPath = "Assets/Textures/UI/TacticalPlayerArrow.png";
+        string assetPath = "Assets/UI/Sprites/TacticalPlayerArrow.png";
         string fullPath = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), assetPath);
 
         const int size = 64;
@@ -148,12 +148,12 @@ public static class HorrorUIOverhaul
 
     private static Sprite EnsureMenuLeftGradientSprite()
     {
-        if (!AssetDatabase.IsValidFolder("Assets/Textures"))
-            AssetDatabase.CreateFolder("Assets", "Textures");
-        if (!AssetDatabase.IsValidFolder("Assets/Textures/UI"))
-            AssetDatabase.CreateFolder("Assets/Textures", "UI");
+        if (!AssetDatabase.IsValidFolder("Assets/UI"))
+            AssetDatabase.CreateFolder("Assets", "UI");
+        if (!AssetDatabase.IsValidFolder("Assets/UI/Sprites"))
+            AssetDatabase.CreateFolder("Assets/UI", "Sprites");
 
-        string assetPath = "Assets/Textures/UI/MenuLeftGradient.png";
+        string assetPath = "Assets/UI/Sprites/MenuLeftGradient.png";
         string fullPath = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), assetPath);
 
         const int w = 256;
@@ -486,7 +486,7 @@ public static class HorrorUIOverhaul
     // -------------------------------------------------------------------------
     private static void OverhaulHorrorScene(TMP_FontAsset tmpFont, Font legacyFont, Font boldLegacyFont, Material cleanShadowMat, Sprite playerArrowSprite)
     {
-        string scenePath = "Assets/Scenes/MyScenes/HorrorScene.unity";
+        string scenePath = "Assets/Scenes/HorrorScene.unity";
         var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
 
         GameObject canvasGo = FindInScene("Canvas");
@@ -1454,10 +1454,12 @@ public static class HorrorUIOverhaul
                 // Only recolor saturated cyan/green/yellow marker materials
                 if (c.g > c.r + 0.15f || c.b > c.r + 0.15f || (c.r > 0.7f && c.g > 0.7f && c.b < 0.4f))
                 {
-                    if (!AssetDatabase.IsValidFolder("Assets/Materials"))
-                        AssetDatabase.CreateFolder("Assets", "Materials");
+                    if (!AssetDatabase.IsValidFolder("Assets/UI"))
+                        AssetDatabase.CreateFolder("Assets", "UI");
+                    if (!AssetDatabase.IsValidFolder("Assets/UI/Materials"))
+                        AssetDatabase.CreateFolder("Assets/UI", "Materials");
                     string safeName = "MinimapMarker_" + (isPlayer ? "Bone" : "SoftBone");
-                    string matPath = "Assets/Materials/" + safeName + ".mat";
+                    string matPath = "Assets/UI/Materials/" + safeName + ".mat";
                     Material m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
                     if (m == null)
                     {

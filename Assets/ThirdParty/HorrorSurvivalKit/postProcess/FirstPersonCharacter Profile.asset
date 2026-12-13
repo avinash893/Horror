@@ -53,28 +53,28 @@ MonoBehaviour:
     value: 1
   temperature:
     overrideState: 1
-    value: -40
+    value: -5
   tint:
-    overrideState: 0
-    value: 0
+    overrideState: 1
+    value: 1
   colorFilter:
     overrideState: 1
-    value: {r: 0.37849247, g: 0.3751157, b: 0.7735849, a: 1}
+    value: {r: 1, g: 1, b: 1, a: 1}
   hueShift:
     overrideState: 0
     value: 0
   saturation:
     overrideState: 1
-    value: -10
+    value: -20
   brightness:
     overrideState: 0
     value: 0
   postExposure:
     overrideState: 1
-    value: -1.04
+    value: 0.28
   contrast:
-    overrideState: 0
-    value: 0
+    overrideState: 1
+    value: 12
   mixerRedOutRedIn:
     overrideState: 0
     value: 100
@@ -1332,10 +1332,10 @@ MonoBehaviour:
     value: 1
   intensity:
     overrideState: 1
-    value: 0.67
+    value: 0.46
   color:
-    overrideState: 0
-    value: {r: 0, g: 0, b: 0, a: 1}
+    overrideState: 1
+    value: {r: 0.02, g: 0.024, b: 0.03, a: 1}
   ambientOnly:
     overrideState: 0
     value: 1
@@ -1350,7 +1350,7 @@ MonoBehaviour:
     value: -12
   thicknessModifier:
     overrideState: 1
-    value: 1
+    value: 1.25
   zBias:
     overrideState: 0
     value: 0.0001
@@ -1408,16 +1408,16 @@ MonoBehaviour:
     overrideState: 1
     value: 1
   colored:
-    overrideState: 0
-    value: 1
+    overrideState: 1
+    value: 0
   intensity:
     overrideState: 1
-    value: 0.3
+    value: 0.12
   size:
     overrideState: 1
-    value: 0.5
+    value: 1.1
   lumContrib:
-    overrideState: 0
+    overrideState: 1
     value: 0.8
 --- !u!114 &11400000
 MonoBehaviour:
@@ -1457,7 +1457,7 @@ MonoBehaviour:
     overrideState: 1
     value: 1
   intensity:
-    overrideState: 0
+    overrideState: 1
     value: 0
   intensityX:
     overrideState: 0
@@ -1492,16 +1492,16 @@ MonoBehaviour:
     value: 1
   intensity:
     overrideState: 1
-    value: 1.2
+    value: 0.42
   threshold:
     overrideState: 1
-    value: 0.5
+    value: 1.15
   softKnee:
     overrideState: 1
-    value: 0.31
+    value: 0.6
   clamp:
-    overrideState: 0
-    value: 65472
+    overrideState: 1
+    value: 5.5
   diffusion:
     overrideState: 1
     value: 7
@@ -1509,8 +1509,8 @@ MonoBehaviour:
     overrideState: 0
     value: 0
   color:
-    overrideState: 0
-    value: {r: 1, g: 1, b: 1, a: 1}
+    overrideState: 1
+    value: {r: 1, g: 0.95, b: 0.88, a: 1}
   fastMode:
     overrideState: 0
     value: 0
@@ -1542,16 +1542,16 @@ MonoBehaviour:
     value: 0
   color:
     overrideState: 1
-    value: {r: 0, g: 0, b: 0, a: 1}
+    value: {r: 0.02, g: 0.024, b: 0.03, a: 1}
   center:
     overrideState: 1
     value: {x: 0.5, y: 0.5}
   intensity:
     overrideState: 1
-    value: 0.25
+    value: 0.24
   smoothness:
     overrideState: 1
-    value: 0.08
+    value: 0.46
   roundness:
     overrideState: 1
     value: 0.888
@@ -1586,7 +1586,7 @@ MonoBehaviour:
     value: {fileID: 0}
     defaultState: 1
   intensity:
-    overrideState: 0
+    overrideState: 1
     value: 0
   fastMode:
     overrideState: 0

@@ -60,14 +60,6 @@ public class MissionManager : MonoBehaviour
         {
             chimeClip = GenerateTacticalChime();
         }
-
-        StartCoroutine(StartFirstMissionDelayed());
-    }
-
-    IEnumerator StartFirstMissionDelayed()
-    {
-        yield return new WaitForSeconds(1.2f);
-        NotifyNewMission(0);
     }
 
     void Update()
@@ -159,10 +151,10 @@ public class MissionManager : MonoBehaviour
         {
             bannerObject.SetActive(true);
             if (bannerTitleText != null)
-                bannerTitleText.text = "OBJECTIVE UPDATED";
+                bannerTitleText.text = "OBJECTIVE";
 
             if (bannerSubtitleText != null)
-                bannerSubtitleText.text = mission.title + "\n<size=11><color=#9CA3AF>[TAB] FIELD LOG</color></size>";
+                bannerSubtitleText.text = mission.title + "\n<size=12><color=#8F8D87>[TAB] FIELD LOG</color></size>";
 
             yield return new WaitForSeconds(5.5f);
             bannerObject.SetActive(false);
@@ -174,22 +166,36 @@ public class MissionManager : MonoBehaviour
         if (allMissionsText != null)
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine(string.Format("<color=#D97706><b>SCORE: {0:N0}   |   DAYS SURVIVED: {1}/4   |   KILLS: {2}</b></color>", SaveScript.score, SaveScript.daysSurvived, SaveScript.zombiesKilled));
+            sb.AppendLine(string.Format("<color=#9C9A94>SCORE  {0:N0}   \u00b7   DAYS  {1}/4   \u00b7   KILLS  {2}</color>", SaveScript.score, SaveScript.daysSurvived, SaveScript.zombiesKilled));
             sb.AppendLine();
 
             for (int i = 0; i < missions.Count; i++)
             {
                 var m = missions[i];
                 string statusTag;
+                string titleColor;
+                string descColor;
                 if (m.isCompleted)
-                    statusTag = "<color=#22C55E>[COMPLETE]</color>";
+                {
+                    statusTag = "<color=#9C9A94>[DONE]</color>";
+                    titleColor = "#ECEAE4";
+                    descColor = "#9C9A94";
+                }
                 else if (m.isActive)
-                    statusTag = "<color=#EAB308>[ACTIVE]</color>";
+                {
+                    statusTag = "<color=#ECEAE4>[ACTIVE]</color>";
+                    titleColor = "#ECEAE4";
+                    descColor = "#9C9A94";
+                }
                 else
-                    statusTag = "<color=#6B7280>[PENDING]</color>";
+                {
+                    statusTag = "<color=#63615C>[LOCKED]</color>";
+                    titleColor = "#9C9A94";
+                    descColor = "#63615C";
+                }
 
-                sb.AppendLine("<b>" + statusTag + " " + (i + 1) + ". " + m.title + "</b>");
-                sb.AppendLine("<size=13><color=#9CA3AF>" + m.description + "</color></size>");
+                sb.AppendLine(string.Format("<b>{0} <color={1}>{2}. {3}</color></b>", statusTag, titleColor, i + 1, m.title));
+                sb.AppendLine(string.Format("<size=13><color={0}>{1}</color></size>", descColor, m.description));
                 sb.AppendLine();
             }
             allMissionsText.text = sb.ToString();

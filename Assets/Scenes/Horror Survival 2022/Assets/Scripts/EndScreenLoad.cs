@@ -20,7 +20,7 @@ public class EndScreenLoad : MonoBehaviour
 
         if (statsSummaryText != null)
         {
-            statsSummaryText.text = ScoreManager.BuildSummaryText(false) + "\n\n<size=15><color=#9CA3AF>PRESS ANY KEY OR CLICK TO CONTINUE</color></size>";
+            statsSummaryText.text = ScoreManager.BuildSummaryText(false) + "\n\n<size=15><color=#7E7C76>PRESS ANY KEY OR CLICK TO CONTINUE</color></size>";
         }
     }
 

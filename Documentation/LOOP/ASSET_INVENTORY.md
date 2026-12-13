@@ -1,0 +1,9 @@
+# Production Asset Inventory & Sourcing Ledger
+
+| Asset ID | Asset Name | Category | Dimensions (WxDxH) | Source | Reference Path | Model Path | Prefab Path | QA Status |
+|---|---|---|---|---|---|---|---|---|
+| `ASSET_COFFEE_MACHINE_001` | Office Coffee Maker | Appliances | 0.45 x 0.50 x 0.65m | Blender 5.1 | `Documentation/LOOP/References/Breakroom/Assets/Coffee_Machine/` | `Assets/Generated/Models/Props/ASSET_COFFEE_MACHINE_001.fbx` | `Assets/Generated/Prefabs/ASSET_COFFEE_MACHINE_001.prefab` | **VERIFIED** |
+| `ASSET_SECURITY_MONITOR_002` | CCTV CRT Monitor Bank | Electronics | 0.60 x 0.45 x 0.55m | Blender 5.1 | `Documentation/LOOP/References/Security_Office/Assets/CCTV_Monitor/` | `Assets/Generated/Models/Electronics/ASSET_SECURITY_MONITOR_002.fbx` | `Assets/Generated/Prefabs/ASSET_SECURITY_MONITOR_002.prefab` | **IN_PIPELINE** |
+| `ASSET_DESK_ROTARY_PHONE_003` | Push-Button Desk Phone | Props | 0.25 x 0.22 x 0.15m | Blender 5.1 | `Documentation/LOOP/References/Security_Office/Assets/Desk_Phone/` | `Assets/Generated/Models/Props/ASSET_DESK_ROTARY_PHONE_003.fbx` | `Assets/Generated/Prefabs/ASSET_DESK_ROTARY_PHONE_003.prefab` | **QUEUED** |
+| `ASSET_FILING_CABINET_004` | 4-Drawer Steel Filing Cabinet | Furniture | 0.50 x 0.65 x 1.35m | Blender 5.1 | `Documentation/LOOP/References/Security_Office/Assets/Filing_Cabinet/` | `Assets/Generated/Models/Furniture/ASSET_FILING_CABINET_004.fbx` | `Assets/Generated/Prefabs/ASSET_FILING_CABINET_004.prefab` | **QUEUED** |
+| `ASSET_FLUORESCENT_LIGHT_005` | Overhead Strip Fixture | Fixtures | 1.20 x 0.25 x 0.10m | Blender 5.1 | `Documentation/LOOP/References/Security_Office/Assets/Fluorescent_Light/` | `Assets/Generated/Models/Fixtures/ASSET_FLUORESCENT_LIGHT_005.fbx` | `Assets/Generated/Prefabs/ASSET_FLUORESCENT_LIGHT_005.prefab` | **QUEUED** |

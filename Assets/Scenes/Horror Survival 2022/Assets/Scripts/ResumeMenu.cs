@@ -29,50 +29,48 @@ public class ResumeMenu : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            if (MissionManager.Instance != null && MissionManager.Instance.isOverlayOpen) return;
+            if (SaveScript.inventoryOpen) return;
+
             if (!SaveScript.isMenuActive)
             {
                 resumeMenuOn();
-                Cursor.lockState = CursorLockMode.None;
             }
             else
             {
                 resumeMenuOff();
-                Cursor.lockState = CursorLockMode.Locked;
             }
         }
-       
     }
 
-
-   public void resumeMenuOn()
+    public void resumeMenuOn()
     {
         Cursor.lockState = CursorLockMode.None;
-        Resumemenu.SetActive(true); // Show the menu
-        Time.timeScale = 0; // Pause the game
+        Cursor.visible = true;
+        if (Resumemenu != null) Resumemenu.SetActive(true);
+        Time.timeScale = 0f;
         SaveScript.isMenuActive = true;
-        Cursor.lockState = CursorLockMode.None;
     }
-   public void resumeMenuOff()
+
+    public void resumeMenuOff()
     {
-        Resumemenu.SetActive(false); // remove the menu
-        Time.timeScale = 1; // Pause the game
+        if (Resumemenu != null) Resumemenu.SetActive(false);
+        Time.timeScale = 1f;
         SaveScript.isMenuActive = false;
-       
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
     public void resumeByButton()
     {
-        if (SaveScript.isMenuActive == false)
+        if (!SaveScript.isMenuActive)
         {
             resumeMenuOn();
-            Zombie.backgroundMusicPlayer.Stop();
         }
-        if (SaveScript.isMenuActive == true)
+        else
         {
             resumeMenuOff();
         }
-        
-
     }
     public void playNew()
     {

@@ -23,7 +23,7 @@ public class ScoreManager : MonoBehaviour
     {
         if (scoreHudText != null)
         {
-            scoreHudText.text = string.Format("SCORE  {0:D5}   |   KILLS  {1}", SaveScript.score, SaveScript.zombiesKilled);
+            scoreHudText.text = string.Format("SCORE  {0:D5}   \u00b7   KILLS  {1}", SaveScript.score, SaveScript.zombiesKilled);
         }
 
         if (hiddenBadgeText != null)
@@ -78,12 +78,12 @@ public class ScoreManager : MonoBehaviour
         string rank = GetRank(SaveScript.score, SaveScript.daysSurvived);
         return string.Format(
             "{0}\n\n" +
-            "DAYS SURVIVED       {1} / 4\n" +
-            "FINAL SCORE         {2:N0}\n" +
-            "HIGHEST SCORE       {3:N0}\n" +
-            "INFECTED CLEARED    {4}  (Runners: {5} | Blasters: {6})\n" +
-            "OPERATION RANK      [ {7} ]",
-            victory ? "EXTRACTION CONFIRMED — MISSION COMPLETE" : "SIGNAL LOST IN QUARANTINE SECTOR",
+            "DAYS SURVIVED  :  {1} / 4\n" +
+            "FINAL SCORE  :  {2:N0}\n" +
+            "HIGHEST SCORE  :  {3:N0}\n" +
+            "INFECTED CLEARED  :  {4}  (Runners: {5}  \u00b7  Blasters: {6})\n" +
+            "OPERATION RANK  :  [ {7} ]",
+            victory ? "EXTRACTION CONFIRMED  \u00b7  MISSION COMPLETE" : "QUARANTINE SECTOR  \u00b7  TRANSMISSION TERMINATED",
             SaveScript.daysSurvived,
             SaveScript.score,
             Mathf.Max(SaveScript.score, SaveScript.bestScore),

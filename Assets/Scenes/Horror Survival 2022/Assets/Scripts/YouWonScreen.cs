@@ -39,7 +39,7 @@ public class YouWonScreen : MonoBehaviour
 
         if (summaryStatsText != null)
         {
-            summaryStatsText.text = ScoreManager.BuildSummaryText(true) + "\n\n<size=14><color=#9CA3AF>PRESS ANY KEY TO RETURN TO MAIN MENU</color></size>";
+            summaryStatsText.text = ScoreManager.BuildSummaryText(true) + "\n\n<size=14><color=#7E7C76>PRESS ANY KEY TO RETURN TO MAIN MENU</color></size>";
         }
 
         Cursor.lockState = CursorLockMode.None;

@@ -12,6 +12,7 @@ public class BurnableObjective : MonoBehaviour
     public GameObject smokePrefab;
     public AudioSource audioSource;
     public AudioClip ignitionClip;
+    public AudioClip captainBurnedClip;
 
     public void OnMolotovHit(Vector3 hitPos)
     {
@@ -41,7 +42,13 @@ public class BurnableObjective : MonoBehaviour
         }
         if (DaySurvivalManager.Instance != null)
         {
-            DaySurvivalManager.Instance.PlayRadioCaption("[CAPTAIN]", "Factory House is burning! Good work, son. Hold out until extraction!", null);
+            DaySurvivalManager.Instance.QueueRadioDialogue(
+                "CAPTAIN",
+                "Factory House is up in flames. Good work, son. Push north and stay alive for extraction.",
+                captainBurnedClip,
+                true,
+                false
+            );
         }
     }
 }

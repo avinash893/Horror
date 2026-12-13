@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class WeaponInventory : MonoBehaviour
 {
@@ -11,6 +12,9 @@ public class WeaponInventory : MonoBehaviour
     public Text title;
     public string[] discriptions;
     public Text discription;
+    public TextMeshProUGUI titleTmp;
+    public TextMeshProUGUI discriptionTmp;
+    public TextMeshProUGUI amtTmp;
     private AudioSource audioPlayer;
     public AudioClip click, select;
     private int choosenWeaponNo;
@@ -26,16 +30,23 @@ public class WeaponInventory : MonoBehaviour
     {
         if (iconOverview != null && iconOverview.Length > 0 && bigIcon != null)
             bigIcon.sprite = iconOverview[0];
-        if (titles != null && titles.Length > 0 && title != null)
-            title.text = titles[0];
-        if (discriptions != null && discriptions.Length > 0 && discription != null)
-            discription.text = discriptions[0];
-        if (amtText != null)
-            amtText.text = "QTY: 1";
+        string initTitle = (titles != null && titles.Length > 0) ? titles[0] : "";
+        string initDesc = (discriptions != null && discriptions.Length > 0) ? discriptions[0] : "";
+        SetDetailsUI(initTitle, initDesc, "QTY: 1");
 
         audioPlayer = GetComponent<AudioSource>();
         if (CombinePanel != null) CombinePanel.SetActive(false);
         if (combineButton != null) combineButton.SetActive(false);
+    }
+
+    private void SetDetailsUI(string t, string d, string qty)
+    {
+        if (title != null) title.text = t;
+        if (titleTmp != null) titleTmp.text = t;
+        if (discription != null) discription.text = d;
+        if (discriptionTmp != null) discriptionTmp.text = d;
+        if (amtText != null) amtText.text = qty;
+        if (amtTmp != null) amtTmp.text = qty;
     }
 
     private void OnEnable()
@@ -86,10 +97,9 @@ public class WeaponInventory : MonoBehaviour
 
         if (iconOverview != null && weaponNumber < iconOverview.Length && bigIcon != null)
             bigIcon.sprite = iconOverview[weaponNumber];
-        if (titles != null && weaponNumber < titles.Length && title != null)
-            title.text = titles[weaponNumber];
-        if (discriptions != null && weaponNumber < discriptions.Length && discription != null)
-            discription.text = discriptions[weaponNumber];
+
+        string t = (titles != null && weaponNumber < titles.Length) ? titles[weaponNumber] : "";
+        string d = (discriptions != null && weaponNumber < discriptions.Length) ? discriptions[weaponNumber] : "";
 
         if (audioPlayer != null && click != null)
         {
@@ -98,10 +108,7 @@ public class WeaponInventory : MonoBehaviour
         }
 
         choosenWeaponNo = weaponNumber;
-        if (amtText != null)
-        {
-            amtText.text = "QTY: " + SaveScript.weaponAmount[weaponNumber];
-        }
+        SetDetailsUI(t, d, "QTY: " + SaveScript.weaponAmount[weaponNumber]);
 
         bool canCombine = choosenWeaponNo >= 6 && SaveScript.weaponAmount[choosenWeaponNo] > 0;
         if (combineButton != null) combineButton.SetActive(canCombine);

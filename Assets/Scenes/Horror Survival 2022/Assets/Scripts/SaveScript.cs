@@ -78,6 +78,7 @@ public class SaveScript : MonoBehaviour
         daysSurvived = 0;
         chainBurned = false;
         factoryBurned = false;
+        ClubRoomTrigger.ClubVisited = false;
 
         doorObj = null;
         zommbieChasing.Clear();

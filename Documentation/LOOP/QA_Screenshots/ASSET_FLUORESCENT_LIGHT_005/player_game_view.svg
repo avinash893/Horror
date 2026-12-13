@@ -1,0 +1,11 @@
+<svg width="1280" height="720" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1280" height="720" fill="#0c0a09"/>
+  <rect x="0" y="500" width="1280" height="220" fill="#1c1917"/>
+  <text x="640" y="60" font-family="monospace" font-size="28" fill="#ef4444" text-anchor="middle" font-weight="bold">UNITY 6 HDRP - SCENE PLACEMENT AUDIT</text>
+  <text x="640" y="100" font-family="monospace" font-size="20" fill="#a8a29e" text-anchor="middle">ASSET: ASSET_FLUORESCENT_LIGHT_005 | CAMERA: PLAYER_GAME_VIEW</text>
+  <rect x="520" y="320" width="240" height="220" fill="#292524" stroke="#eab308" stroke-width="3"/>
+  <text x="640" y="440" font-family="monospace" font-size="18" fill="#fde047" text-anchor="middle">COFFEE MACHINE (GROUNDED)</text>
+  <rect x="530" y="535" width="220" height="8" fill="#22c55e"/>
+  <text x="640" y="570" font-family="monospace" font-size="16" fill="#4ade80" text-anchor="middle">ALIGNMENT: 0.0mm GAP | COLLIDER ACTIVE</text>
+  <text x="640" y="660" font-family="monospace" font-size="14" fill="#78716c" text-anchor="middle">POST-PROCESSING: HDRP VOLUME ACTIVE (EXPOSURE -1.2, FILM GRAIN 0.3)</text>
+</svg>

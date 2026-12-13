@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class ItemsInventory : MonoBehaviour
 {
@@ -11,6 +12,9 @@ public class ItemsInventory : MonoBehaviour
     public Text title;
     public string[] discriptions;
     public Text discription;
+    public TextMeshProUGUI titleTmp;
+    public TextMeshProUGUI discriptionTmp;
+    public TextMeshProUGUI amtTmp;
     private AudioSource audioPlayer;
     public AudioClip click, select;
     private int choosenItemNo;
@@ -36,14 +40,23 @@ public class ItemsInventory : MonoBehaviour
     {
         if (iconOverview != null && iconOverview.Length > 0 && bigIcon != null)
             bigIcon.sprite = iconOverview[0];
-        if (titles != null && titles.Length > 0 && title != null)
-            title.text = titles[0];
-        if (discriptions != null && discriptions.Length > 0 && discription != null)
-            discription.text = discriptions[0];
+        string initTitle = (titles != null && titles.Length > 0) ? titles[0] : "";
+        string initDesc = (discriptions != null && discriptions.Length > 0) ? discriptions[0] : "";
+        SetDetailsUI(initTitle, initDesc, "QTY: 1");
 
         audioPlayer = GetComponent<AudioSource>();
         if (useButton != null) useButton.SetActive(false);
         if (combinePanel != null) combinePanel.SetActive(false);
+    }
+
+    private void SetDetailsUI(string t, string d, string qty)
+    {
+        if (title != null) title.text = t;
+        if (titleTmp != null) titleTmp.text = t;
+        if (discription != null) discription.text = d;
+        if (discriptionTmp != null) discriptionTmp.text = d;
+        if (amtsText != null) amtsText.text = qty;
+        if (amtTmp != null) amtTmp.text = qty;
     }
 
     private void OnEnable()
@@ -85,10 +98,9 @@ public class ItemsInventory : MonoBehaviour
 
         if (iconOverview != null && ItemNo < iconOverview.Length && bigIcon != null)
             bigIcon.sprite = iconOverview[ItemNo];
-        if (titles != null && ItemNo < titles.Length && title != null)
-            title.text = titles[ItemNo];
-        if (discriptions != null && ItemNo < discriptions.Length && discription != null)
-            discription.text = discriptions[ItemNo];
+
+        string t = (titles != null && ItemNo < titles.Length) ? titles[ItemNo] : "";
+        string d = (discriptions != null && ItemNo < discriptions.Length) ? discriptions[ItemNo] : "";
 
         if (audioPlayer != null && click != null)
         {
@@ -97,7 +109,7 @@ public class ItemsInventory : MonoBehaviour
         }
 
         choosenItemNo = ItemNo;
-        if (amtsText != null) amtsText.text = "QTY: " + SaveScript.itemAmount[ItemNo];
+        SetDetailsUI(t, d, "QTY: " + SaveScript.itemAmount[ItemNo]);
 
         if (ItemNo < 2)
         {

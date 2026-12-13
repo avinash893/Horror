@@ -22,15 +22,18 @@ public class MainGui : MonoBehaviour
     public Text staminaAmt;
     public Text infectionAmt;
 
-    [Header("Resident Evil Authentic Palette")]
-    public Color healthFineColor = new Color(0.18f, 0.72f, 0.36f, 1f);      // Medical green FINE
-    public Color healthCautionColor = new Color(0.86f, 0.64f, 0.14f, 1f);   // Amber CAUTION
-    public Color healthDangerColor = new Color(0.78f, 0.15f, 0.15f, 1f);    // Crimson DANGER
-    public Color staminaNormalColor = new Color(0.68f, 0.72f, 0.78f, 0.9f); // Restrained tactical slate
-    public Color staminaLowColor = new Color(0.82f, 0.50f, 0.12f, 1f);
-    public Color infectionCleanColor = new Color(0.24f, 0.62f, 0.36f, 0.75f);
-    public Color infectionWarningColor = new Color(0.75f, 0.45f, 0.12f, 1f);
-    public Color infectionSevereColor = new Color(0.58f, 0.16f, 0.65f, 1f); // Poison/Infection violet-red
+    [Header("Monochrome Survival Horror Palette")]
+    public Color healthFineColor = new Color(0.88f, 0.87f, 0.84f, 0.94f);
+    public Color healthCautionColor = new Color(0.68f, 0.65f, 0.58f, 0.92f);
+    public Color healthDangerColor = new Color(0.62f, 0.20f, 0.20f, 0.96f);
+    public Color staminaNormalColor = new Color(0.62f, 0.61f, 0.58f, 0.85f);
+    public Color staminaLowColor = new Color(0.42f, 0.40f, 0.38f, 0.85f);
+    public Color infectionCleanColor = new Color(0.55f, 0.54f, 0.51f, 0.45f);
+    public Color infectionWarningColor = new Color(0.66f, 0.58f, 0.48f, 0.85f);
+    public Color infectionSevereColor = new Color(0.62f, 0.20f, 0.20f, 0.95f);
+
+    private static readonly Color BoneTextColor = new Color(0.925f, 0.918f, 0.894f, 1f);
+    private static readonly Color DangerTextColor = new Color(0.72f, 0.25f, 0.25f, 1f);
 
     private float currentHealthFill = 1f;
     private float currentStaminaFill = 1f;
@@ -76,10 +79,12 @@ public class MainGui : MonoBehaviour
             healthBarFill.color = activeHpColor;
         }
 
+        bool isCritical = SaveScript.infection >= 75f || targetHealth <= 0.28f;
+
         if (conditionStatusText != null)
         {
             conditionStatusText.text = statusWord;
-            conditionStatusText.color = activeHpColor;
+            conditionStatusText.color = isCritical ? DangerTextColor : BoneTextColor;
         }
 
         if (staminaBarFill != null)
@@ -96,9 +101,21 @@ public class MainGui : MonoBehaviour
             else infectionBarFill.color = infectionSevereColor;
         }
 
-        if (healthText != null) healthText.text = Mathf.CeilToInt(SaveScript.health).ToString();
-        if (staminaText != null) staminaText.text = Mathf.CeilToInt(SaveScript.stamina).ToString();
-        if (infectionText != null) infectionText.text = Mathf.CeilToInt(SaveScript.infection) + "%";
+        if (healthText != null)
+        {
+            healthText.text = Mathf.CeilToInt(SaveScript.health).ToString();
+            healthText.color = isCritical ? DangerTextColor : BoneTextColor;
+        }
+        if (staminaText != null)
+        {
+            staminaText.text = Mathf.CeilToInt(SaveScript.stamina).ToString();
+            staminaText.color = BoneTextColor;
+        }
+        if (infectionText != null)
+        {
+            infectionText.text = Mathf.CeilToInt(SaveScript.infection) + "%";
+            infectionText.color = SaveScript.infection >= 75f ? DangerTextColor : BoneTextColor;
+        }
 
         if (healthAmt != null) healthAmt.text = SaveScript.health.ToString("F0") + "%";
         if (staminaAmt != null) staminaAmt.text = SaveScript.stamina.ToString("F0") + "%";

@@ -44,6 +44,12 @@ public class DaySurvivalManager : MonoBehaviour
     public AudioSource radioAudioSource;
     public AudioClip morningSirenClip;
     public AudioClip victoryClip;
+    public AudioClip captainSector1IntelClip;
+    public AudioClip captainChainHintClip;
+    public AudioClip captainExtractNowClip;
+    public AudioClip radioClickInClip;
+    public AudioClip radioClickOutClip;
+    public GameObject radioIndicatorObject;
 
     [Header("Night Zombie Wave Settings")]
     public GameObject[] zombiePrefabs;
@@ -74,7 +80,18 @@ public class DaySurvivalManager : MonoBehaviour
     public bool captionsEnabled = true;
     public float captionDuration = 8f;
     public float typewriterSpeed = 0.022f;
-    private Coroutine captionCoroutine;
+    private struct RadioDialogueEntry
+    {
+        public string speaker;
+        public string text;
+        public AudioClip voice;
+        public bool isWalkieTalkie;
+    }
+
+    private readonly Queue<RadioDialogueEntry> dialogueQueue = new Queue<RadioDialogueEntry>();
+    private Coroutine dialogueQueueCoroutine;
+    private bool isDialogueBusy = false;
+    private Coroutine openingSequenceCoroutine;
     private bool gameWon = false;
     private bool waitingForChainBurn = false;
 
@@ -221,26 +238,59 @@ public class DaySurvivalManager : MonoBehaviour
         // Unlock any natural sector border gates up to this day
         RefreshBorderGates();
 
-        // Morning wave warning + siren
-        ShowMorningWarning(currentDay);
-
-        // Spawn sector wave tailored to this day (Walkers, Fast Runners, Blast Zombies, Brutes)
-        SpawnNightWave(currentDay);
-
         UpdateHUD();
 
-        int idx = currentDay - 1;
-        if (idx >= 0 && idx < checkpoints.Length)
-        {
-            PlayRadioCaption("[CAPTAIN]", checkpoints[idx].radioTransmission, checkpoints[idx].voiceClip);
-        }
+        if (openingSequenceCoroutine != null) StopCoroutine(openingSequenceCoroutine);
+        openingSequenceCoroutine = StartCoroutine(DayOpeningSequence(currentDay));
+    }
 
-        if (MissionManager.Instance != null)
+    IEnumerator DayOpeningSequence(int day)
+    {
+        if (day == 1)
         {
-            if (currentDay == 1) MissionManager.Instance.NotifyNewMission(0);
-            else if (currentDay == 2) MissionManager.Instance.NotifyNewMission(1);
-            else if (currentDay >= 3) MissionManager.Instance.NotifyNewMission(2);
+            yield return new WaitForSeconds(1.6f);
+            QueueRadioDialogue("CAPTAIN", checkpoints[0].radioTransmission, checkpoints[0].voiceClip, true, false);
+
+            while (isDialogueBusy || dialogueQueue.Count > 0)
+            {
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(0.6f);
+            QueueRadioDialogue(
+                "CAPTAIN",
+                "Listen up. No firearms remain in Sector 1 — check the Police Armory for melee gear and The Rusty Club for Molotov supplies.",
+                captainSector1IntelClip,
+                true,
+                false
+            );
+
+            if (MissionManager.Instance != null)
+            {
+                MissionManager.Instance.NotifyNewMission(0);
+            }
+
+            yield return new WaitForSeconds(7.0f);
+            ShowMorningWarning(1);
+            SpawnNightWave(1);
         }
+        else
+        {
+            yield return new WaitForSeconds(0.5f);
+            ShowMorningWarning(day);
+            SpawnNightWave(day);
+
+            yield return new WaitForSeconds(1.3f);
+            int idx = Mathf.Clamp(day - 1, 0, checkpoints.Length - 1);
+            QueueRadioDialogue("CAPTAIN", checkpoints[idx].radioTransmission, checkpoints[idx].voiceClip, true, false);
+
+            yield return new WaitForSeconds(5.6f);
+            if (MissionManager.Instance != null)
+            {
+                MissionManager.Instance.NotifyNewMission(day == 2 ? 1 : 2);
+            }
+        }
+        openingSequenceCoroutine = null;
     }
 
     void RefreshBorderGates()
@@ -297,7 +347,7 @@ public class DaySurvivalManager : MonoBehaviour
         warningBanner.SetActive(true);
         if (warningTitleText != null) warningTitleText.text = title;
         if (warningSubtitleText != null) warningSubtitleText.text = detail;
-        yield return new WaitForSeconds(6.5f);
+        yield return new WaitForSeconds(5.5f);
         warningBanner.SetActive(false);
     }
 
@@ -381,7 +431,7 @@ public class DaySurvivalManager : MonoBehaviour
         if (currentDay == 1 && !SaveScript.chainBurned)
         {
             waitingForChainBurn = true;
-            PlayRadioCaption("[RECRUIT]", "Dawn is here, but that infected zombie chain is still blocking the gate! I need to burn it with a Molotov [M]!", null);
+            QueueRadioDialogue("RECRUIT", "Dawn is breaking, but the zombie chain still blocks the gate. I need a Molotov [M] to clear it.", null, false, false);
             UpdateHUD();
             return;
         }
@@ -403,7 +453,7 @@ public class DaySurvivalManager : MonoBehaviour
         else
         {
             isDayActive = false;
-            PlayRadioCaption("[CAPTAIN]", "All four waves cleared! Get to the Northern Lake Extraction Boat right now!", null);
+            QueueRadioDialogue("CAPTAIN", "All four waves cleared. Move to the Northern Lake Pier now — the extraction boat is waiting.", captainExtractNowClip, true, false);
         }
     }
 
@@ -448,7 +498,7 @@ public class DaySurvivalManager : MonoBehaviour
             MissionManager.Instance.CompleteMission(2);
         }
 
-        PlayRadioCaption("[CAPTAIN]", "You did it, son. Four days in hell and you're still standing. Welcome to the real war.", victoryClip);
+        QueueRadioDialogue("CAPTAIN", "You did it, son. Four days in hell and you're still standing. Welcome to the real war.", victoryClip, true, true);
 
         if (youWonScreen != null)
         {
@@ -458,44 +508,124 @@ public class DaySurvivalManager : MonoBehaviour
 
     public void PlayRadioCaption(string speaker, string text, AudioClip voice)
     {
-        if (!captionsEnabled && voice == null) return;
-
-        if (voice != null && radioAudioSource != null)
-        {
-            radioAudioSource.Stop();
-            radioAudioSource.clip = voice;
-            radioAudioSource.Play();
-        }
-
-        if (!captionsEnabled) return;
-
-        if (captionCoroutine != null) StopCoroutine(captionCoroutine);
-        captionCoroutine = StartCoroutine(ShowCaptionRoutine(speaker, text, voice));
+        bool isRadio = !string.IsNullOrEmpty(speaker) && speaker.ToUpper().Contains("CAPTAIN");
+        QueueRadioDialogue(speaker, text, voice, isRadio, false);
     }
 
-    IEnumerator ShowCaptionRoutine(string speaker, string text, AudioClip voice)
+    public void QueueRadioDialogue(string speaker, string text, AudioClip voice, bool isWalkieTalkie = false, bool clearQueue = false)
     {
-        if (captionPanel != null) captionPanel.SetActive(true);
-        if (speakerText != null) speakerText.text = speaker;
-
-        if (captionBodyText != null)
+        if (clearQueue)
         {
-            captionBodyText.text = text;
-            captionBodyText.maxVisibleCharacters = 0;
-
-            int totalVisible = text.Length;
-            for (int i = 0; i <= totalVisible; i++)
+            dialogueQueue.Clear();
+            if (dialogueQueueCoroutine != null)
             {
-                captionBodyText.maxVisibleCharacters = i;
-                yield return new WaitForSeconds(typewriterSpeed);
+                StopCoroutine(dialogueQueueCoroutine);
+                dialogueQueueCoroutine = null;
             }
+            if (radioAudioSource != null) radioAudioSource.Stop();
+            if (captionPanel != null) captionPanel.SetActive(false);
+            if (radioIndicatorObject != null) radioIndicatorObject.SetActive(false);
+            isDialogueBusy = false;
         }
 
-        float displayTime = voice != null ? Mathf.Max(voice.length + 1f, captionDuration) : captionDuration;
-        yield return new WaitForSeconds(displayTime);
+        if (!captionsEnabled && voice == null) return;
 
-        if (captionPanel != null) captionPanel.SetActive(false);
-        captionCoroutine = null;
+        dialogueQueue.Enqueue(new RadioDialogueEntry
+        {
+            speaker = FormatSpeakerLabel(speaker, isWalkieTalkie),
+            text = text,
+            voice = voice,
+            isWalkieTalkie = isWalkieTalkie
+        });
+
+        if (dialogueQueueCoroutine == null)
+        {
+            dialogueQueueCoroutine = StartCoroutine(ProcessDialogueQueue());
+        }
+    }
+
+    private static string FormatSpeakerLabel(string speaker, bool isWalkieTalkie)
+    {
+        if (string.IsNullOrEmpty(speaker))
+        {
+            return isWalkieTalkie ? "CAPTAIN  \u00b7  RADIO" : "RECRUIT";
+        }
+        string upper = speaker.ToUpper();
+        if (upper.Contains("CAPTAIN")) return "CAPTAIN  \u00b7  RADIO";
+        if (upper.Contains("RECRUIT")) return "RECRUIT";
+        return speaker;
+    }
+
+    IEnumerator ProcessDialogueQueue()
+    {
+        isDialogueBusy = true;
+
+        while (dialogueQueue.Count > 0)
+        {
+            RadioDialogueEntry entry = dialogueQueue.Dequeue();
+
+            if (radioIndicatorObject != null)
+            {
+                radioIndicatorObject.SetActive(entry.isWalkieTalkie && captionsEnabled);
+            }
+
+            if (entry.voice != null && radioAudioSource != null)
+            {
+                radioAudioSource.Stop();
+                radioAudioSource.clip = entry.voice;
+                radioAudioSource.Play();
+            }
+            else if (entry.isWalkieTalkie && radioClickInClip != null && radioAudioSource != null)
+            {
+                radioAudioSource.PlayOneShot(radioClickInClip, 0.7f);
+            }
+
+            if (captionsEnabled)
+            {
+                if (captionPanel != null) captionPanel.SetActive(true);
+                if (speakerText != null) speakerText.text = entry.speaker;
+
+                float typingElapsed = 0f;
+                if (captionBodyText != null)
+                {
+                    captionBodyText.text = entry.text;
+                    captionBodyText.maxVisibleCharacters = 0;
+
+                    int totalVisible = entry.text != null ? entry.text.Length : 0;
+                    for (int i = 0; i <= totalVisible; i++)
+                    {
+                        captionBodyText.maxVisibleCharacters = i;
+                        yield return new WaitForSeconds(typewriterSpeed);
+                        typingElapsed += typewriterSpeed;
+                    }
+                }
+
+                float totalDisplay = entry.voice != null ? Mathf.Max(entry.voice.length + 0.65f, captionDuration) : captionDuration;
+                float remaining = Mathf.Max(0.8f, totalDisplay - typingElapsed);
+                yield return new WaitForSeconds(remaining);
+
+                if (captionPanel != null) captionPanel.SetActive(false);
+            }
+            else if (entry.voice != null)
+            {
+                yield return new WaitForSeconds(entry.voice.length);
+            }
+
+            if (entry.isWalkieTalkie && entry.voice == null && radioClickOutClip != null && radioAudioSource != null)
+            {
+                radioAudioSource.PlayOneShot(radioClickOutClip, 0.7f);
+            }
+
+            if (radioIndicatorObject != null)
+            {
+                radioIndicatorObject.SetActive(false);
+            }
+
+            yield return new WaitForSeconds(0.75f);
+        }
+
+        isDialogueBusy = false;
+        dialogueQueueCoroutine = null;
     }
 
     void UpdateHUD()
@@ -528,8 +658,8 @@ public class DaySurvivalManager : MonoBehaviour
     {
         checkpoints[0] = new DayCheckpoint {
             checkpointName = "Starting Bridge Shelter",
-            morningWarningTitle = "DAY 1 — MORNING WARNING: CONTAINMENT BREACH",
-            morningWarningDetail = "Walkers sighted ahead. No guns in Sector 1 — visit Police Armory & The Rusty Club for Molotov supplies!",
+            morningWarningTitle = "DAY 1  \u00b7  CONTAINMENT BREACH",
+            morningWarningDetail = "Walkers approaching. Search Police Armory & The Rusty Club for Molotov supplies.",
             spawnPosition = new Vector3(455.05f, 28.50f, 148.00f),
             spawnRotationY = 0f,
             radioTransmission = "Go, son. Prove yourself. Survive these four days in the quarantine zone, and you'll be ready to walk into the real war."
@@ -537,29 +667,29 @@ public class DaySurvivalManager : MonoBehaviour
 
         checkpoints[1] = new DayCheckpoint {
             checkpointName = "Valley Police Outpost",
-            morningWarningTitle = "DAY 2 — WARNING: FAST RUNNERS DETECTED",
-            morningWarningDetail = "Fast-moving infected are sprinting through the valley! Use hiding lockers and burn the Factory House.",
+            morningWarningTitle = "DAY 2  \u00b7  FAST RUNNERS SIGHTED",
+            morningWarningDetail = "Sprinting variants in the valley. Use hiding lockers and burn the Factory House.",
             spawnPosition = new Vector3(480.00f, 19.50f, 260.00f),
             spawnRotationY = 0f,
-            radioTransmission = "Day two morning warning! Fast runners are swarming the valley—they move faster than you. Use hiding lockers, grab supplies, and burn down the infected Factory House."
+            radioTransmission = "Day two morning warning. Fast runners are swarming the valley — they move faster than you. Use hiding lockers to break sight, grab supplies, and burn down the infected Factory House."
         };
 
         checkpoints[2] = new DayCheckpoint {
             checkpointName = "Central Armory & Clinic",
-            morningWarningTitle = "DAY 3 — WARNING: VOLATILE BLAST ZOMBIES",
-            morningWarningDetail = "Explosive Bio-Bombers incoming! Keep your distance and use firearms to detonate them safely.",
+            morningWarningTitle = "DAY 3  \u00b7  VOLATILE BIO-BOMBERS",
+            morningWarningDetail = "Blast infected explode on contact. Secure firearms and engage at range.",
             spawnPosition = new Vector3(465.00f, 21.60f, 440.00f),
             spawnRotationY = 0f,
-            radioTransmission = "Day three warning! Volatile blast zombies are moving in—those things explode on contact. Keep your distance, use guns from the armory, and don't let them close in."
+            radioTransmission = "Day three warning. Volatile blast zombies are moving in — those things explode on contact. Keep your distance, grab firearms from the armory, and drop them before they get close."
         };
 
         checkpoints[3] = new DayCheckpoint {
             checkpointName = "Northern Extraction Pier",
-            morningWarningTitle = "DAY 4 — FINAL HORDE WARNING",
-            morningWarningDetail = "All infected variants converging! Survive the final push and board the Lake Extraction Boat!",
+            morningWarningTitle = "DAY 4  \u00b7  FINAL HORDE CONVERGENCE",
+            morningWarningDetail = "All variants inbound. Hold out and reach the Northern Lake Pier.",
             spawnPosition = new Vector3(520.00f, 18.80f, 595.00f),
             spawnRotationY = 25f,
-            radioTransmission = "Final day, son! All variants are converging—sprinters, bombers, heavy brutes. Survive this wave and make it to the Extraction Dock!"
+            radioTransmission = "Final day, son. Every variant is converging — sprinters, bombers, heavy brutes. Survive this last wave and push north to the Extraction Dock."
         };
     }
 }

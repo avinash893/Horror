@@ -71,27 +71,27 @@ public class WeaponUiManager : MonoBehaviour
             {
                 int loaded = SaveScript.currAmmo[4];
                 int res = SaveScript.ammoAmount[0];
-                string col = loaded <= 0 ? "#DC2626" : "#F3F4F6";
-                weaponAmmoHud.text = string.Format("<color={0}><size=24><b>{1}</b></size></color> <color=#6B7280>/</color> <color=#9CA3AF>{2}</color>", col, loaded, res);
+                string col = loaded <= 0 ? "#A63A3A" : "#ECEAE4";
+                weaponAmmoHud.text = string.Format("<color={0}><size=24><b>{1}</b></size></color> <color=#6E6C67>/</color> <color=#9C9A94>{2}</color>", col, loaded, res);
             }
             else if (wid == 5)
             {
                 int loaded = SaveScript.currAmmo[5];
                 int res = SaveScript.ammoAmount[1];
-                string col = loaded <= 0 ? "#DC2626" : "#F3F4F6";
-                weaponAmmoHud.text = string.Format("<color={0}><size=24><b>{1}</b></size></color> <color=#6B7280>/</color> <color=#9CA3AF>{2}</color>", col, loaded, res);
+                string col = loaded <= 0 ? "#A63A3A" : "#ECEAE4";
+                weaponAmmoHud.text = string.Format("<color={0}><size=24><b>{1}</b></size></color> <color=#6E6C67>/</color> <color=#9C9A94>{2}</color>", col, loaded, res);
             }
             else if (wid == 7 || wid == 8)
             {
                 int bottles = SaveScript.weaponAmount[7];
                 int rags = SaveScript.itemAmount[3];
                 bool craftReady = WeaponManager.CanCraftMolotov();
-                string craftHint = craftReady ? "  <color=#F59E0B>[M] MOLOTOV READY</color>" : "";
-                weaponAmmoHud.text = string.Format("<size=16>BOTTLES: <b>{0}</b>  |  RAGS: <b>{1}</b></size>{2}", bottles, rags, craftHint);
+                string craftHint = craftReady ? "  <color=#D6D3CB>[M] MOLOTOV READY</color>" : "";
+                weaponAmmoHud.text = string.Format("<size=16><color=#9C9A94>BOTTLES: <b>{0}</b>  \u00b7  RAGS: <b>{1}</b></color></size>{2}", bottles, rags, craftHint);
             }
             else
             {
-                string craftHint = WeaponManager.CanCraftMolotov() ? "<color=#F59E0B>[M] CRAFT MOLOTOV</color>" : "<color=#9CA3AF>MELEE</color>";
+                string craftHint = WeaponManager.CanCraftMolotov() ? "<color=#D6D3CB>[M] CRAFT MOLOTOV</color>" : "<color=#9C9A94>MELEE</color>";
                 weaponAmmoHud.text = craftHint;
             }
         }

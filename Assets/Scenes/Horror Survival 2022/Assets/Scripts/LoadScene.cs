@@ -11,17 +11,25 @@ public class LoadScene : MonoBehaviour
     public Slider loadBar;
     public Text loadPercent;
     public Text loadingText;
+    public TextMeshProUGUI bestRecordText;
     private bool isAnimating = false;
-    // Start is called before the first frame update
 
-    // Update is called once per frame
-    void Update()
+    void Start()
     {
-      
+        SaveScript.LoadHighScores();
+        if (bestRecordText != null)
+        {
+            bestRecordText.text = string.Format(
+                "BEST SURVIVAL  \u00b7  {0}/4 DAYS  \u00b7  HIGH SCORE  {1:D5}",
+                SaveScript.bestDaysSurvived,
+                SaveScript.bestScore
+            );
+        }
     }
 
     public void LoadLevel()
     {
+        SaveScript.ResetRunState();
         StartCoroutine(LoadSceneAsync(1));
     }
 

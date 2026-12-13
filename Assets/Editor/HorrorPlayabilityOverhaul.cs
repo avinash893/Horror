@@ -39,6 +39,9 @@ public static class HorrorPlayabilityOverhaul
         // 3. Build 4 Physical Scene-Wise Day Checkpoints ("DAY 1", "DAY 2", "DAY 3", "DAY 4")
         BuildDayCheckpoints(audit);
 
+        // 4. Wire Captain voice guidance clips & live checkpoint bearing HUD
+        WireCheckpointCaptainGuidanceInternal(audit);
+
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
@@ -49,8 +52,109 @@ public static class HorrorPlayabilityOverhaul
         File.WriteAllText(auditPath, audit.ToString(), Encoding.UTF8);
         Debug.Log(audit.ToString());
 
-        // 4. Capture 4 1920x1080 QA screenshots of all 4 Day Checkpoint Stations
+        // 5. Capture 4 1920x1080 QA screenshots of all 4 Day Checkpoint Stations
         Capture4CheckpointViews();
+    }
+
+    [MenuItem("Tools/Playability/Wire Checkpoint Captain Guidance (Headless)")]
+    public static void WireCheckpointCaptainGuidance()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        var audit = new StringBuilder();
+        WireCheckpointCaptainGuidanceInternal(audit);
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[WireCheckpointCaptainGuidance]\n" + audit);
+    }
+
+    private static void WireCheckpointCaptainGuidanceInternal(StringBuilder audit)
+    {
+        string[] reachedClips = {
+            "Assets/Audio/Dialogue/13_captain_cp1_reached.wav",
+            "Assets/Audio/Dialogue/14_captain_cp2_reached.wav",
+            "Assets/Audio/Dialogue/15_captain_cp3_reached.wav",
+            "Assets/Audio/Dialogue/16_captain_cp4_reached.wav"
+        };
+        string[] reachedLines = {
+            "Bridgehead shelter reached. Grab the supplies on the table, then head east toward the town and The Rusty Club.",
+            "Checkpoint Two reached at Valley Outpost. Restock here, watch for fast runners, and burn down the infected Factory House.",
+            "You made it to Checkpoint Three at Central Armory. Grab the heavy firepower on the rack and keep distance from blast infected.",
+            "Final checkpoint reached at Extraction Pier. Grab what ammo you can and sprint onto the rescue boat at the dock."
+        };
+        string[] nudgeClips = {
+            "Assets/Audio/Dialogue/17_captain_nudge_cp1.wav",
+            "Assets/Audio/Dialogue/18_captain_nudge_cp2.wav",
+            "Assets/Audio/Dialogue/19_captain_nudge_cp3.wav",
+            "Assets/Audio/Dialogue/20_captain_nudge_cp4.wav"
+        };
+
+        var zones = UnityEngine.Object.FindObjectsByType<CheckpointZone>(FindObjectsInactive.Include);
+        int wiredZones = 0;
+        for (int i = 0; i < zones.Length; i++)
+        {
+            var z = zones[i];
+            int idx = Mathf.Clamp(z.dayNumber - 1, 0, 3);
+            z.arrivalVoiceClip = AssetDatabase.LoadAssetAtPath<AudioClip>(reachedClips[idx]);
+            z.arrivalCaptainLine = reachedLines[idx];
+            var sc = z.GetComponent<SphereCollider>();
+            if (sc != null) sc.radius = 8.5f;
+            EditorUtility.SetDirty(z);
+            wiredZones++;
+        }
+
+        var dsm = UnityEngine.Object.FindAnyObjectByType<DaySurvivalManager>(FindObjectsInactive.Include);
+        if (dsm != null)
+        {
+            dsm.checkpointNudgeClips = new AudioClip[4];
+            for (int i = 0; i < 4; i++)
+            {
+                dsm.checkpointNudgeClips[i] = AssetDatabase.LoadAssetAtPath<AudioClip>(nudgeClips[i]);
+            }
+
+            // Ensure crisp bearing readout directly below Score inside DaySurvivalHUD
+            var dayHud = GameObject.Find("Canvas/DaySurvivalHUD");
+            if (dayHud != null)
+            {
+                var rt = dayHud.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(240f, 94f);
+                var bearGo = dayHud.transform.Find("CheckpointBearingText")?.gameObject;
+                if (bearGo == null)
+                {
+                    bearGo = new GameObject("CheckpointBearingText", typeof(RectTransform));
+                    bearGo.layer = dayHud.layer;
+                    bearGo.transform.SetParent(dayHud.transform, false);
+                }
+                var bRt = bearGo.GetComponent<RectTransform>();
+                bRt.anchorMin = new Vector2(0f, 1f);
+                bRt.anchorMax = new Vector2(1f, 1f);
+                bRt.pivot = new Vector2(0f, 1f);
+                bRt.anchoredPosition = new Vector2(0f, -68f);
+                bRt.sizeDelta = new Vector2(0f, 20f);
+                var tmp = bearGo.GetComponent<TextMeshProUGUI>() ?? bearGo.AddComponent<TextMeshProUGUI>();
+                var semiFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/UI/Fonts/OpenSansSemibold_SDF.asset");
+                var semiMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/UI/Materials/UI_Semibold_TMP.mat");
+                if (semiFont != null) tmp.font = semiFont;
+                if (semiMat != null) tmp.fontSharedMaterial = semiMat;
+                tmp.fontSize = 12f;
+                tmp.fontStyle = FontStyles.Bold;
+                tmp.characterSpacing = 1.5f;
+                tmp.color = new Color(0.498f, 0.639f, 0.608f, 1f); // StaminaReady muted sage #7FA39B
+                tmp.alignment = TextAlignmentOptions.Left;
+                tmp.text = "CP 1  \u00b7  FORWARD N";
+                dsm.checkpointBearingText = tmp;
+
+                // Nudge toast & stealth badge down slightly so zero overlap with Bearing readout
+                var toast = GameObject.Find("Canvas/ScorePopupToast");
+                if (toast != null) toast.GetComponent<RectTransform>().anchoredPosition = new Vector2(24f, -326f);
+                var stealth = GameObject.Find("Canvas/HiddenStatusBadge");
+                if (stealth != null) stealth.GetComponent<RectTransform>().anchoredPosition = new Vector2(24f, -354f);
+            }
+
+            EditorUtility.SetDirty(dsm);
+        }
+
+        audit.AppendLine("Wired Checkpoint Captain Guidance: zones=" + wiredZones + ", dsmNudges=4, bearingHUD=" + (dsm != null && dsm.checkpointBearingText != null));
     }
 
     private static void CleanInventoryProfile(StringBuilder sb)

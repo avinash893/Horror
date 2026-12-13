@@ -51,6 +51,21 @@ public class DaySurvivalManager : MonoBehaviour
     public AudioClip radioClickOutClip;
     public GameObject radioIndicatorObject;
 
+    [Header("Checkpoint Guidance Voice Directives (Days 1-4)")]
+    public AudioClip[] checkpointNudgeClips = new AudioClip[4];
+    public TextMeshProUGUI checkpointBearingText;
+    private float dayElapsedForNudge = 0f;
+    private float bearingUpdateTimer = 0f;
+    private int nudgeStageForDay = 0;
+    private string lastBearingString = null;
+
+    private static readonly string[] DefaultCheckpointNudges = {
+        "Son, move across the bridge to Checkpoint One right in front of you. Get geared up before the wave closes in.",
+        "The sector border is open. Push north down the valley road to Checkpoint Two — there are supplies waiting.",
+        "Keep moving north past the ruins toward Central Armory. Checkpoint Three has the shotgun you need to survive.",
+        "Extraction Pier is northeast through the final gate! Get to Checkpoint Four and board that rescue boat!"
+    };
+
     [Header("Night Zombie Wave Settings")]
     public GameObject[] zombiePrefabs;
     public int baseWaveZombies = 5;
@@ -234,6 +249,102 @@ public class DaySurvivalManager : MonoBehaviour
                 TriggerExtractionWin();
             }
         }
+
+        // Checkpoint Captain Voice Guidance & Live Bearing Update
+        if (!SaveScript.isMenuActive && !SaveScript.inventoryOpen)
+        {
+            dayElapsedForNudge += Time.deltaTime;
+            bearingUpdateTimer += Time.deltaTime;
+            if (bearingUpdateTimer >= 0.6f)
+            {
+                bearingUpdateTimer = 0f;
+                UpdateCheckpointGuidance();
+            }
+        }
+    }
+
+    public void OnCheckpointReached(int day, string captainLine, AudioClip voiceClip)
+    {
+        if (day == currentDay)
+        {
+            nudgeStageForDay = 99;
+        }
+        UpdateBearingHUD();
+
+        if (!string.IsNullOrEmpty(captainLine))
+        {
+            QueueRadioDialogue("CAPTAIN", captainLine, voiceClip, true, false);
+        }
+    }
+
+    private void UpdateCheckpointGuidance()
+    {
+        UpdateBearingHUD();
+
+        CheckpointZone zone = CheckpointZone.GetZoneForDay(currentDay);
+        if (zone == null || zone.HasVisited || playerTransform == null) return;
+        if (openingSequenceCoroutine != null || isDialogueBusy || dialogueQueue.Count > 0) return;
+
+        float dist = Vector3.Distance(playerTransform.position, zone.transform.position);
+        if (nudgeStageForDay == 0 && dayElapsedForNudge >= 18f && dist > 11f)
+        {
+            nudgeStageForDay = 1;
+            int idx = Mathf.Clamp(currentDay - 1, 0, DefaultCheckpointNudges.Length - 1);
+            AudioClip clip = (checkpointNudgeClips != null && idx < checkpointNudgeClips.Length) ? checkpointNudgeClips[idx] : null;
+            QueueRadioDialogue("CAPTAIN", DefaultCheckpointNudges[idx], clip, true, false);
+        }
+        else if (nudgeStageForDay == 1 && dayElapsedForNudge >= 54f && dist > 16f)
+        {
+            nudgeStageForDay = 2;
+            string dir = GetCardinalDirection(playerTransform.position, zone.transform.position);
+            string line = string.Format("Recruit, push {0} — Checkpoint {1} is {2} meters ahead on your nav marker.", dir, currentDay, Mathf.RoundToInt(dist));
+            QueueRadioDialogue("CAPTAIN", line, null, true, false);
+        }
+    }
+
+    private void UpdateBearingHUD()
+    {
+        if (checkpointBearingText == null || playerTransform == null) return;
+
+        CheckpointZone zone = CheckpointZone.GetZoneForDay(currentDay);
+        string nextText;
+        if (zone != null && !zone.HasVisited)
+        {
+            float dist = Vector3.Distance(playerTransform.position, zone.transform.position);
+            string dir = GetCardinalDirection(playerTransform.position, zone.transform.position);
+            nextText = string.Format("CP {0}  \u00b7  {1}m {2}", currentDay, Mathf.RoundToInt(dist), dir);
+        }
+        else if (currentDay == 1 && !SaveScript.chainBurned)
+        {
+            nextText = "OBJECTIVE  \u00b7  BURN CHAIN [M]";
+        }
+        else if (currentDay >= MaxDays && extractionBoat != null)
+        {
+            float dist = Vector3.Distance(playerTransform.position, extractionBoat.position);
+            string dir = GetCardinalDirection(playerTransform.position, extractionBoat.position);
+            nextText = string.Format("BOAT  \u00b7  {0}m {1}", Mathf.RoundToInt(dist), dir);
+        }
+        else
+        {
+            nextText = string.Format("CP {0} CLEARED  \u00b7  HOLD SECTOR", currentDay);
+        }
+
+        if (nextText != lastBearingString)
+        {
+            lastBearingString = nextText;
+            checkpointBearingText.text = nextText;
+        }
+    }
+
+    private static string GetCardinalDirection(Vector3 from, Vector3 to)
+    {
+        Vector2 delta = new Vector2(to.x - from.x, to.z - from.z);
+        if (delta.sqrMagnitude < 0.01f) return "HERE";
+        float angle = Mathf.Atan2(delta.x, delta.y) * Mathf.Rad2Deg;
+        if (angle < 0f) angle += 360f;
+        string[] dirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        int sector = Mathf.RoundToInt(angle / 45f) % 8;
+        return dirs[sector];
     }
 
     public void ResetPlayerStats()
@@ -252,6 +363,8 @@ public class DaySurvivalManager : MonoBehaviour
         isDayActive = true;
         trickleTimer = 0f;
         waitingForChainBurn = false;
+        dayElapsedForNudge = 0f;
+        nudgeStageForDay = 0;
 
         // Reset vitals cleanly on each morning
         ResetPlayerStats();
@@ -260,6 +373,7 @@ public class DaySurvivalManager : MonoBehaviour
         RefreshBorderGates();
 
         UpdateHUD();
+        UpdateBearingHUD();
 
         if (openingSequenceCoroutine != null) StopCoroutine(openingSequenceCoroutine);
         openingSequenceCoroutine = StartCoroutine(DayOpeningSequence(currentDay));

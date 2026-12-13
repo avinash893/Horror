@@ -148336,6 +148336,12 @@ MonoBehaviour:
   radioClickInClip: {fileID: 8300000, guid: d8f9d3f883f3c1c4d86eff366d3eb81f, type: 3}
   radioClickOutClip: {fileID: 8300000, guid: 98ea3e10aec76704e8a461ec1011a2d4, type: 3}
   radioIndicatorObject: {fileID: 1310346878}
+  checkpointNudgeClips:
+  - {fileID: 8300000, guid: b039a751e3b79e141a9624cb1357e4f4, type: 3}
+  - {fileID: 8300000, guid: f34d4b6e0173573408be9b242801ac03, type: 3}
+  - {fileID: 8300000, guid: 1a26de18aa96abc4ab6ea743acd2df2e, type: 3}
+  - {fileID: 8300000, guid: 3c77d7a83e5781d4b81384d400b94b4f, type: 3}
+  checkpointBearingText: {fileID: 1494820193}
   zombiePrefabs:
   - {fileID: 876261400465036890, guid: 340c7dd686c3b1a49ad5ad0ce50e17b8, type: 3}
   - {fileID: 139528371680747256, guid: b0efa7e05c635c74d8502337ec40035e, type: 3}
@@ -162745,12 +162751,13 @@ RectTransform:
   - {fileID: 1826291813}
   - {fileID: 2141945531}
   - {fileID: 1920400659}
+  - {fileID: 1494820191}
   m_Father: {fileID: 1759552048}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 24, y: -220}
-  m_SizeDelta: {x: 240, y: 72}
+  m_SizeDelta: {x: 240, y: 94}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &688173073
 MonoBehaviour:
@@ -278409,6 +278416,9 @@ MonoBehaviour:
   staminaBonus: 30
   discoveryScore: 150
   arrivalChime: {fileID: 0}
+  arrivalVoiceClip: {fileID: 8300000, guid: de4758f9cf0c22440a2d50184c301fc8, type: 3}
+  arrivalCaptainLine: Final checkpoint reached at Extraction Pier. Grab what ammo
+    you can and sprint onto the rescue boat at the dock.
 --- !u!135 &1187912213
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -278428,7 +278438,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 6.5
+  m_Radius: 8.5
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1001 &1187947338
 PrefabInstance:
@@ -288398,6 +288408,9 @@ MonoBehaviour:
   staminaBonus: 30
   discoveryScore: 150
   arrivalChime: {fileID: 0}
+  arrivalVoiceClip: {fileID: 8300000, guid: 502606c8eb6a3194383eb72b52d3aabd, type: 3}
+  arrivalCaptainLine: You made it to Checkpoint Three at Central Armory. Grab the
+    heavy firepower on the rack and keep distance from blast infected.
 --- !u!135 &1217422555
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -288417,7 +288430,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 6.5
+  m_Radius: 8.5
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!4 &1217503797 stripped
 Transform:
@@ -369675,6 +369688,143 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 3f9bb54b0ba0f5a4b8aa264f45880ffc, type: 3}
+--- !u!1 &1494820190
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1494820191}
+  - component: {fileID: 1494820192}
+  - component: {fileID: 1494820193}
+  m_Layer: 0
+  m_Name: CheckpointBearingText
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1494820191
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1494820190}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 688173072}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: -68}
+  m_SizeDelta: {x: 0, y: 20}
+  m_Pivot: {x: 0, y: 1}
+--- !u!222 &1494820192
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1494820190}
+  m_CullTransparentMesh: 1
+--- !u!114 &1494820193
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1494820190}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: "CP 1  \xB7  FORWARD N"
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 01c0d658e6972cc4aba030c3fe6c8e51, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 05a9c445b81f2f14ca2f6d401b103336, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 0.498, g: 0.639, b: 0.608, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: 0
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 12
+  m_fontSizeBase: 12
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 1
+  m_HorizontalAlignment: 1
+  m_VerticalAlignment: 512
+  m_textAlignment: 65535
+  m_characterSpacing: 1.5
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 1
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656b
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!4 &1494911738 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 461530, guid: cd395b40de0957d4d9c85b8e623a07d1, type: 3}
@@ -391110,6 +391260,9 @@ MonoBehaviour:
   staminaBonus: 30
   discoveryScore: 150
   arrivalChime: {fileID: 0}
+  arrivalVoiceClip: {fileID: 8300000, guid: 119bc2cbffca06f40ad6d35a7fd10556, type: 3}
+  arrivalCaptainLine: Bridgehead shelter reached. Grab the supplies on the table,
+    then head east toward the town and The Rusty Club.
 --- !u!135 &1595666431
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -391129,7 +391282,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 6.5
+  m_Radius: 8.5
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!4 &1595922139 stripped
 Transform:
@@ -433908,6 +434061,9 @@ MonoBehaviour:
   staminaBonus: 30
   discoveryScore: 150
   arrivalChime: {fileID: 0}
+  arrivalVoiceClip: {fileID: 8300000, guid: 00156b6f1bfa8b648b599255176ba1f7, type: 3}
+  arrivalCaptainLine: Checkpoint Two reached at Valley Outpost. Restock here, watch
+    for fast runners, and burn down the infected Factory House.
 --- !u!135 &1771537022
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -433927,7 +434083,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 6.5
+  m_Radius: 8.5
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!4 &1771925248 stripped
 Transform:

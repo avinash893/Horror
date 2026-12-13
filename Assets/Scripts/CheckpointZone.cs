@@ -12,10 +12,27 @@ public class CheckpointZone : MonoBehaviour
     public float staminaBonus = 30f;
     public int discoveryScore = 150;
     public AudioClip arrivalChime;
+    public AudioClip arrivalVoiceClip;
+    [TextArea(2, 3)]
+    public string arrivalCaptainLine;
+
+    public bool HasVisited => visited;
 
     private bool visited = false;
     private AudioSource audioSource;
     private static readonly List<CheckpointZone> AllZones = new List<CheckpointZone>();
+
+    public static CheckpointZone GetZoneForDay(int day)
+    {
+        for (int i = 0; i < AllZones.Count; i++)
+        {
+            if (AllZones[i] != null && AllZones[i].dayNumber == day)
+            {
+                return AllZones[i];
+            }
+        }
+        return null;
+    }
 
     public static void ResetAll()
     {
@@ -50,7 +67,8 @@ public class CheckpointZone : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (visited || !other.CompareTag("Player")) return;
+        bool isPlayer = other.CompareTag("Player") || other.GetComponentInParent<FirstPersonController>() != null;
+        if (visited || !isPlayer) return;
 
         int currentDay = DaySurvivalManager.Instance != null ? DaySurvivalManager.Instance.currentDay : SaveScript.currentDay;
         if (dayNumber > currentDay) return;
@@ -81,6 +99,11 @@ public class CheckpointZone : MonoBehaviour
         else if (MissionManager.Instance != null && MissionManager.Instance.audioSource != null && MissionManager.Instance.chimeClip != null)
         {
             MissionManager.Instance.audioSource.PlayOneShot(MissionManager.Instance.chimeClip, 0.65f);
+        }
+
+        if (DaySurvivalManager.Instance != null)
+        {
+            DaySurvivalManager.Instance.OnCheckpointReached(dayNumber, arrivalCaptainLine, arrivalVoiceClip);
         }
     }
 }

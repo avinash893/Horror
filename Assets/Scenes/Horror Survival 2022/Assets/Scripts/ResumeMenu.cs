@@ -76,14 +76,9 @@ public class ResumeMenu : MonoBehaviour
     }
     public void playNew()
     {
-
-        SaveScript.stamina = 100;
-        SaveScript.health = 100;
-        SaveScript.infection = 0;
-
+        Time.timeScale = 1f;
+        SaveScript.ResetRunState();
         SceneManager.LoadScene(1);
-
-
     }
     public void ExitGame()
     {

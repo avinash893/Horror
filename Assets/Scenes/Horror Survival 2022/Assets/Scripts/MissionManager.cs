@@ -61,25 +61,22 @@ public class MissionManager : MonoBehaviour
             chimeClip = GenerateTacticalChime();
         }
 
-        // Start with Mission 1
         StartCoroutine(StartFirstMissionDelayed());
     }
 
     IEnumerator StartFirstMissionDelayed()
     {
-        yield return new WaitForSeconds(1.5f);
+        yield return new WaitForSeconds(1.2f);
         NotifyNewMission(0);
     }
 
     void Update()
     {
-        // Toggle Mission Overlay with TAB key
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             ToggleMissionOverlay();
         }
 
-        // Close on Escape if open
         if (isOverlayOpen && Input.GetKeyDown(KeyCode.Escape))
         {
             CloseMissionOverlay();
@@ -88,10 +85,8 @@ public class MissionManager : MonoBehaviour
 
     public void ToggleMissionOverlay()
     {
-        if (isOverlayOpen)
-            CloseMissionOverlay();
-        else
-            OpenMissionOverlay();
+        if (isOverlayOpen) CloseMissionOverlay();
+        else OpenMissionOverlay();
     }
 
     public void OpenMissionOverlay()
@@ -102,7 +97,6 @@ public class MissionManager : MonoBehaviour
             missionOverlayPanel.SetActive(true);
             UpdateOverlayUI();
         }
-
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -115,7 +109,7 @@ public class MissionManager : MonoBehaviour
             missionOverlayPanel.SetActive(false);
         }
 
-        if (!SaveScript.inventoryOpen)
+        if (!SaveScript.inventoryOpen && !SaveScript.isMenuActive)
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -132,13 +126,13 @@ public class MissionManager : MonoBehaviour
             missions[i].isActive = (i == index);
         }
 
-        // Play tactical notification chime
         if (audioSource != null && chimeClip != null)
         {
-            audioSource.PlayOneShot(chimeClip, 0.9f);
+            audioSource.PlayOneShot(chimeClip, 0.85f);
         }
 
-        // Show HUD banner notification
+        if (isOverlayOpen) UpdateOverlayUI();
+
         if (bannerCoroutine != null) StopCoroutine(bannerCoroutine);
         bannerCoroutine = StartCoroutine(ShowBannerRoutine(missions[index]));
     }
@@ -149,6 +143,8 @@ public class MissionManager : MonoBehaviour
         {
             missions[index].isCompleted = true;
             missions[index].isActive = false;
+
+            if (isOverlayOpen) UpdateOverlayUI();
 
             if (index + 1 < missions.Count)
             {
@@ -162,46 +158,38 @@ public class MissionManager : MonoBehaviour
         if (bannerObject != null)
         {
             bannerObject.SetActive(true);
-
             if (bannerTitleText != null)
-                bannerTitleText.text = "NEW MISSION RECEIVED";
+                bannerTitleText.text = "OBJECTIVE UPDATED";
 
             if (bannerSubtitleText != null)
-                bannerSubtitleText.text = mission.title + "\n<size=12><color=#94A3B8>[PRESS TAB TO VIEW OBJECTIVES]</color></size>";
+                bannerSubtitleText.text = mission.title + "\n<size=11><color=#9CA3AF>[TAB] FIELD LOG</color></size>";
 
-            yield return new WaitForSeconds(6f);
+            yield return new WaitForSeconds(5.5f);
             bannerObject.SetActive(false);
         }
     }
 
     void UpdateOverlayUI()
     {
-        if (currentMissionIndex >= 0 && currentMissionIndex < missions.Count)
-        {
-            var active = missions[currentMissionIndex];
-            if (activeMissionHeader != null)
-                activeMissionHeader.text = "MISSION " + (currentMissionIndex + 1) + ": " + active.title.ToUpper();
-
-            if (activeMissionBody != null)
-                activeMissionBody.text = active.description;
-        }
-
         if (allMissionsText != null)
         {
             var sb = new System.Text.StringBuilder();
+            sb.AppendLine(string.Format("<color=#D97706><b>SCORE: {0:N0}   |   DAYS SURVIVED: {1}/4   |   KILLS: {2}</b></color>", SaveScript.score, SaveScript.daysSurvived, SaveScript.zombiesKilled));
+            sb.AppendLine();
+
             for (int i = 0; i < missions.Count; i++)
             {
                 var m = missions[i];
                 string statusTag;
                 if (m.isCompleted)
-                    statusTag = "<color=#22C55E>[COMPLETED]</color>";
+                    statusTag = "<color=#22C55E>[COMPLETE]</color>";
                 else if (m.isActive)
-                    statusTag = "<color=#38BDF8>[ACTIVE]</color>";
+                    statusTag = "<color=#EAB308>[ACTIVE]</color>";
                 else
-                    statusTag = "<color=#64748B>[LOCKED]</color>";
+                    statusTag = "<color=#6B7280>[PENDING]</color>";
 
-                sb.AppendLine("<b>" + statusTag + " MISSION " + (i + 1) + ": " + m.title + "</b>");
-                sb.AppendLine("<size=13><color=#94A3B8>" + m.description + "</color></size>");
+                sb.AppendLine("<b>" + statusTag + " " + (i + 1) + ". " + m.title + "</b>");
+                sb.AppendLine("<size=13><color=#9CA3AF>" + m.description + "</color></size>");
                 sb.AppendLine();
             }
             allMissionsText.text = sb.ToString();
@@ -214,24 +202,24 @@ public class MissionManager : MonoBehaviour
 
         missions.Add(new Mission {
             id = 1,
-            title = "Find Safe Spot to Survive Your First Night",
-            description = "Explore the bridgehead sector, scavenge weapons from abandoned police cabins, and secure a fortified shelter to withstand the night wave until dawn.",
+            title = "Find Safe Spot, Craft Molotov & Survive Night 1",
+            description = "No guns on Day 1. Check Police Armory for melee gear and visit The Rusty Club for Alcohol Bottles, Rags & Lighter. Press [M] to craft a Molotov, burn the Zombie Chain at Border 1, and survive until Dawn.",
             isActive = true,
             isCompleted = false
         });
 
         missions.Add(new Mission {
             id = 2,
-            title = "Break the Human Chain and Burn the Factory House",
-            description = "A horrific chain of infected guards the main road ahead. Find incendiary materials or explosives to incinerate the factory house and sever their perimeter chain.",
+            title = "Break the Chain Perimeter & Burn the Factory House",
+            description = "Advance past the opened gate. Beware Fast Runners! Use Hiding Lockers [E] to break line of sight and throw a Molotov to burn down the infected Factory House.",
             isActive = false,
             isCompleted = false
         });
 
         missions.Add(new Mission {
             id = 3,
-            title = "Restore the Radio Relay & Reach the Lake Extraction",
-            description = "Ascend the communication hill to broadcast your coordinates to the emergency extraction boat before the final evacuation window closes.",
+            title = "Survive Days 3–4 Waves & Reach the Extraction Dock",
+            description = "Equip firearms from Sector 2–3 Armories, eliminate Volatile Blast Zombies at range, survive the 4-day storm, and board the Extraction Boat at the Northern Lake Pier.",
             isActive = false,
             isCompleted = false
         });
@@ -240,22 +228,16 @@ public class MissionManager : MonoBehaviour
     AudioClip GenerateTacticalChime()
     {
         int sampleRate = 44100;
-        float duration = 0.85f;
+        float duration = 0.7f;
         int sampleCount = (int)(sampleRate * duration);
         float[] samples = new float[sampleCount];
 
-        // Two-tone pleasant tactical alert chime: 784 Hz (G5) -> 1046 Hz (C6)
         for (int i = 0; i < sampleCount; i++)
         {
             float t = (float)i / sampleRate;
-            float tone1 = Mathf.Sin(2f * Mathf.PI * 784f * t) * Mathf.Exp(-t * 8f);
-            float tone2 = 0f;
-            if (t > 0.12f)
-            {
-                float t2 = t - 0.12f;
-                tone2 = Mathf.Sin(2f * Mathf.PI * 1046f * t2) * Mathf.Exp(-t2 * 6f);
-            }
-            samples[i] = Mathf.Clamp((tone1 * 0.4f + tone2 * 0.55f), -1f, 1f);
+            float tone1 = Mathf.Sin(2f * Mathf.PI * 660f * t) * Mathf.Exp(-t * 9f);
+            float tone2 = t > 0.10f ? Mathf.Sin(2f * Mathf.PI * 880f * (t - 0.10f)) * Mathf.Exp(-(t - 0.10f) * 7f) : 0f;
+            samples[i] = Mathf.Clamp(tone1 * 0.35f + tone2 * 0.45f, -1f, 1f);
         }
 
         AudioClip clip = AudioClip.Create("TacticalMissionChime", sampleCount, 1, sampleRate, false);

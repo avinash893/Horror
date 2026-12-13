@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class WeaponUiManager : MonoBehaviour
 {
@@ -10,69 +11,89 @@ public class WeaponUiManager : MonoBehaviour
     public Text shotGunTotAmmo;
     public Text pistolCurAmmo;
     public Text shotGunCurAmmo;
-    private bool panelOn = false;
-    // Start is called before the first frame update
+
+    [Header("RE-Style Unified Weapon Readout")]
+    public TextMeshProUGUI weaponNameHud;
+    public TextMeshProUGUI weaponAmmoHud;
+
+    private static readonly string[] WeaponNames = {
+        "COMBAT KNIFE",
+        "MEAT CLEAVER",
+        "IRON BAT",
+        "FIRE AXE",
+        "TACTICAL PISTOL",
+        "W-870 SHOTGUN",
+        "FLAME SPRAY",
+        "ALCOHOL BOTTLE",
+        "MOLOTOV COCKTAIL"
+    };
+
     void Start()
     {
-        pistolPanel.SetActive(false);
-        shotGunPanel.SetActive(false);
-       sprayPanel.SetActive(false);
-        
-        
+        HideAllPanels();
     }
 
-    // Update is called once per frame
+    void HideAllPanels()
+    {
+        if (pistolPanel != null) pistolPanel.SetActive(false);
+        if (shotGunPanel != null) shotGunPanel.SetActive(false);
+        if (sprayPanel != null) sprayPanel.SetActive(false);
+    }
+
     void Update()
     {
-        if (SaveScript.Weaponid == 4)
+        if (SaveScript.inventoryOpen || SaveScript.isMenuActive)
         {
-            if (panelOn == false)
-            {
-                panelOn = true;
-                pistolPanel.SetActive(true);
+            HideAllPanels();
+            return;
+        }
 
+        // Toggle legacy panels accurately when switching weapons
+        if (pistolPanel != null) pistolPanel.SetActive(SaveScript.Weaponid == 4);
+        if (shotGunPanel != null) shotGunPanel.SetActive(SaveScript.Weaponid == 5);
+        if (sprayPanel != null) sprayPanel.SetActive(SaveScript.Weaponid == 6);
+
+        if (pistolTotAmmo != null) pistolTotAmmo.text = SaveScript.ammoAmount[0].ToString();
+        if (shotGunTotAmmo != null) shotGunTotAmmo.text = SaveScript.ammoAmount[1].ToString();
+        if (pistolCurAmmo != null) pistolCurAmmo.text = SaveScript.currAmmo[4].ToString();
+        if (shotGunCurAmmo != null) shotGunCurAmmo.text = SaveScript.currAmmo[5].ToString();
+
+        // Update crisp RE-style unified HUD readout
+        int wid = Mathf.Clamp(SaveScript.Weaponid, 0, WeaponNames.Length - 1);
+        if (weaponNameHud != null)
+        {
+            weaponNameHud.text = WeaponNames[wid];
+        }
+
+        if (weaponAmmoHud != null)
+        {
+            if (wid == 4)
+            {
+                int loaded = SaveScript.currAmmo[4];
+                int res = SaveScript.ammoAmount[0];
+                string col = loaded <= 0 ? "#DC2626" : "#F3F4F6";
+                weaponAmmoHud.text = string.Format("<color={0}><size=24><b>{1}</b></size></color> <color=#6B7280>/</color> <color=#9CA3AF>{2}</color>", col, loaded, res);
+            }
+            else if (wid == 5)
+            {
+                int loaded = SaveScript.currAmmo[5];
+                int res = SaveScript.ammoAmount[1];
+                string col = loaded <= 0 ? "#DC2626" : "#F3F4F6";
+                weaponAmmoHud.text = string.Format("<color={0}><size=24><b>{1}</b></size></color> <color=#6B7280>/</color> <color=#9CA3AF>{2}</color>", col, loaded, res);
+            }
+            else if (wid == 7 || wid == 8)
+            {
+                int bottles = SaveScript.weaponAmount[7];
+                int rags = SaveScript.itemAmount[3];
+                bool craftReady = WeaponManager.CanCraftMolotov();
+                string craftHint = craftReady ? "  <color=#F59E0B>[M] MOLOTOV READY</color>" : "";
+                weaponAmmoHud.text = string.Format("<size=16>BOTTLES: <b>{0}</b>  |  RAGS: <b>{1}</b></size>{2}", bottles, rags, craftHint);
+            }
+            else
+            {
+                string craftHint = WeaponManager.CanCraftMolotov() ? "<color=#F59E0B>[M] CRAFT MOLOTOV</color>" : "<color=#9CA3AF>MELEE</color>";
+                weaponAmmoHud.text = craftHint;
             }
         }
-
-        if(SaveScript.Weaponid == 5)
-        {
-            if (panelOn == false)
-            {
-                panelOn = true;
-                
-                shotGunPanel.SetActive(true);
-            }
-        }
-
-        if (SaveScript.Weaponid == 6)
-        {
-            if (panelOn == false)
-            {
-                panelOn = true;
-
-                sprayPanel.SetActive(true);
-            }
-        }
-
-        if (SaveScript.inventoryOpen == true)
-        {
-            
-                
-                pistolPanel.SetActive(false);
-                shotGunPanel.SetActive(false);
-                sprayPanel.SetActive(false);
-                panelOn = false;    
-            
-        }
-
     }
-    private void OnGUI()
-    {
-        pistolTotAmmo.text = SaveScript.ammoAmount[0].ToString();
-        shotGunTotAmmo.text = SaveScript.ammoAmount[1].ToString();
-        pistolCurAmmo.text = SaveScript.currAmmo[4].ToString();
-        shotGunCurAmmo.text = SaveScript.currAmmo[5].ToString();
-
-    }
-
 }

@@ -4,22 +4,25 @@ using UnityEngine;
 
 public class GunDamage : MonoBehaviour
 {
-
     public GameObject zombieDamageObj;
     public GameObject flamesObj;
-    // Start is called before the first frame update
+
     public void SendGunDamage(Vector3 hitPoint)
     {
-        zombieDamageObj.GetComponent<ZombieDamages>().gunDamage(hitPoint);
+        var zd = zombieDamageObj != null ? zombieDamageObj.GetComponent<ZombieDamages>() : GetComponentInParent<ZombieDamages>();
+        if (zd != null) zd.gunDamage(hitPoint);
     }
 
     public void SendShotDamage(Vector3 hitPoint)
     {
-        zombieDamageObj.GetComponent<ZombieDamages>().ShotDamage(hitPoint);
+        var zd = zombieDamageObj != null ? zombieDamageObj.GetComponent<ZombieDamages>() : GetComponentInParent<ZombieDamages>();
+        if (zd != null) zd.ShotDamage(hitPoint);
     }
+
     private void OnParticleCollision(GameObject other)
     {
-        zombieDamageObj.GetComponent<ZombieDamages>().FlameDeath();
-        flamesObj.SetActive(true);
+        var zd = zombieDamageObj != null ? zombieDamageObj.GetComponent<ZombieDamages>() : GetComponentInParent<ZombieDamages>();
+        if (zd != null) zd.FlameDeath();
+        if (flamesObj != null) flamesObj.SetActive(true);
     }
 }

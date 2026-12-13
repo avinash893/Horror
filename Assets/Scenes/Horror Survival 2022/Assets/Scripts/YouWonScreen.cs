@@ -1,4 +1,4 @@
-using System.Collections; // Required for IEnumerator
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
@@ -6,9 +6,10 @@ using UnityEngine.UI;
 
 public class YouWonScreen : MonoBehaviour
 {
-    public Image img; // ✅ Assign the Image (UI) from Canvas
-    public TextMeshProUGUI textToBlink; // Assign your TextMeshPro text here
-    public float blinkSpeed = 0.5f; // Adjust speed of blinking
+    public Image img;
+    public TextMeshProUGUI textToBlink;
+    public TextMeshProUGUI summaryStatsText;
+    public float blinkSpeed = 0.55f;
 
     private bool isBlinking = false;
 
@@ -16,36 +17,43 @@ public class YouWonScreen : MonoBehaviour
     {
         if (!isBlinking && img != null)
         {
-            img.gameObject.SetActive(false); // Ensure UI is hidden at start
+            img.gameObject.SetActive(false);
         }
     }
 
     void Update()
     {
-        if (isBlinking && Input.anyKeyDown) // ✅ Only check input when blinking is active
+        if (isBlinking && Input.anyKeyDown)
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
-            SaveScript.currentDay = 1;
-            SceneManager.LoadScene("MainMenu"); // Replace "MainMenu" with your actual scene name
+            SaveScript.ResetRunState();
+            SceneManager.LoadScene(0);
         }
     }
 
-    // ✅ Public function to activate UI and start blinking
     public void ShowYouWonScreen()
     {
         gameObject.SetActive(true);
         if (img != null) img.gameObject.SetActive(true);
-        isBlinking = true; // Allow update checks
+
+        if (summaryStatsText != null)
+        {
+            summaryStatsText.text = ScoreManager.BuildSummaryText(true) + "\n\n<size=14><color=#9CA3AF>PRESS ANY KEY TO RETURN TO MAIN MENU</color></size>";
+        }
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        isBlinking = true;
         StopAllCoroutines();
-        StartCoroutine(BlinkText());
+        if (textToBlink != null) StartCoroutine(BlinkText());
     }
 
     IEnumerator BlinkText()
     {
-        while (isBlinking)
+        while (isBlinking && textToBlink != null)
         {
-            textToBlink.enabled = !textToBlink.enabled; // Toggle text visibility
+            textToBlink.enabled = !textToBlink.enabled;
             yield return new WaitForSeconds(blinkSpeed);
         }
     }

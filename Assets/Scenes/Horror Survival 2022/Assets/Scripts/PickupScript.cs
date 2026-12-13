@@ -2,34 +2,28 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class PickupScript : MonoBehaviour
 {
     private RaycastHit hit;
-
     public LayerMask excludeLayers;
 
     public GameObject pickupPanel;
-    public float pickupDisplayDistance=7f;
+    public float pickupDisplayDistance = 6f;
 
     public Image mainImage;
     public Sprite[] weaponSprite;
     public Text mainTitle;
     public string[] WeaponTitle;
 
-
-
     public Sprite[] itemSprite;
- 
     public string[] itemTitle;
 
-
     public Sprite[] ammoSprite;
-
     public string[] ammoTitle;
 
     private int objID = 0;
-
     private AudioSource audioPlayer;
 
     public GameObject doorMessageObj;
@@ -38,215 +32,197 @@ public class PickupScript : MonoBehaviour
 
     private RaycastHit gunHit;
     private RaycastHit shotHits;
+    private bool showingHoverPrompt = false;
+
     void Start()
     {
-        pickupPanel.SetActive(false);
+        if (pickupPanel != null) pickupPanel.SetActive(false);
         audioPlayer = GetComponent<AudioSource>();
-        doorMessageObj.SetActive(false);
+        if (doorMessageObj != null) doorMessageObj.SetActive(false);
     }
 
-    // Update is called once per frame
     void Update()
     {
-        
-        if (Physics.SphereCast(transform.position, 0.3f, transform.forward, out hit, 20, ~excludeLayers))
+        if (SaveScript.isMenuActive || SaveScript.inventoryOpen) return;
+
+        bool hitSomething = false;
+
+        if (Physics.SphereCast(transform.position, 0.25f, transform.forward, out hit, pickupDisplayDistance, ~excludeLayers))
         {
-            if (Vector3.Distance(transform.position, hit.transform.position) < pickupDisplayDistance)
+            if (Vector3.Distance(transform.position, hit.transform.position) <= pickupDisplayDistance)
             {
-               
+                GameObject target = hit.transform.gameObject;
 
-
-
-
-                if (hit.transform.gameObject.CompareTag("weapon"))
+                if (target.CompareTag("weapon") && target.GetComponent<WeaponType>() != null)
                 {
-                    if (Input.GetKeyUp(KeyCode.T))
-                    {
-                      
-                        pickupPanel.SetActive(true);
-                        StartCoroutine(PickupShow());
-                      
-                    }
-                    
-                    objID = (int)hit.transform.gameObject.GetComponent<WeaponType>().chooseWeapon;
-                    Debug.Log("weapon no is" + objID);
-                    mainImage.sprite = weaponSprite[objID];
-                    mainTitle.text = WeaponTitle[objID];
+                    hitSomething = true;
+                    objID = (int)target.GetComponent<WeaponType>().chooseWeapon;
 
-                    if (Input.GetKeyUp(KeyCode.E)) 
+                    if (pickupPanel != null && !pickupPanel.activeSelf) pickupPanel.SetActive(true);
+                    if (mainImage != null && weaponSprite != null && objID < weaponSprite.Length) mainImage.sprite = weaponSprite[objID];
+                    if (mainTitle != null && WeaponTitle != null && objID < WeaponTitle.Length) mainTitle.text = WeaponTitle[objID];
+                    ShowDoorHint("[E] Pick Up " + (WeaponTitle != null && objID < WeaponTitle.Length ? WeaponTitle[objID] : "Weapon"));
+
+                    if (Input.GetKeyDown(KeyCode.E))
                     {
                         SaveScript.weaponAmount[objID]++;
-                        audioPlayer.clip = pickupSounds[3];
-
-                        audioPlayer.Play();
+                        SaveScript.weaponsPickedUp[objID] = true;
                         SaveScript.change = true;
-                        Destroy(hit.transform.gameObject, 0.25f);
-
+                        PlayPickupSound(3);
+                        Destroy(target, 0.12f);
                     }
                 }
-
-
-
-
-
-
-
-
-               else if (hit.transform.gameObject.CompareTag("item"))
+                else if (target.CompareTag("item") && target.GetComponent<ItemsType>() != null)
                 {
-                    if (Input.GetKeyUp(KeyCode.T))
+                    hitSomething = true;
+                    objID = (int)target.GetComponent<ItemsType>().chooseItem;
+
+                    if (pickupPanel != null && !pickupPanel.activeSelf) pickupPanel.SetActive(true);
+                    if (mainImage != null && itemSprite != null && objID < itemSprite.Length) mainImage.sprite = itemSprite[objID];
+                    if (mainTitle != null && itemTitle != null && objID < itemTitle.Length) mainTitle.text = itemTitle[objID];
+                    ShowDoorHint("[E] Pick Up " + (itemTitle != null && objID < itemTitle.Length ? itemTitle[objID] : "Item"));
+
+                    if (Input.GetKeyDown(KeyCode.E))
                     {
-
-                        pickupPanel.SetActive(true);
-                        StartCoroutine(PickupShow());
-                       
-                    }
-
-                    objID = (int)hit.transform.gameObject.GetComponent<ItemsType>().chooseItem;
-                    Debug.Log("item no is" + objID);
-                    mainImage.sprite = itemSprite[objID];
-                    mainTitle.text = itemTitle[objID];
-
-                      if (Input.GetKeyUp(KeyCode.E))
-                 {
                         SaveScript.itemAmount[objID]++;
-                        audioPlayer.clip = pickupSounds[3];
-
-                        audioPlayer.Play();
+                        SaveScript.itemsPickedUp[objID] = true;
                         SaveScript.change = true;
-                        Destroy(hit.transform.gameObject, 0.25f);
-
+                        PlayPickupSound(3);
+                        Destroy(target, 0.12f);
                     }
                 }
-
-
-                else if (hit.transform.gameObject.CompareTag("ammo"))
+                else if (target.CompareTag("ammo") && target.GetComponent<AmmoType>() != null)
                 {
-                    if (Input.GetKeyUp(KeyCode.T))
+                    hitSomething = true;
+                    objID = (int)target.GetComponent<AmmoType>().chooseAmmo;
+
+                    if (pickupPanel != null && !pickupPanel.activeSelf) pickupPanel.SetActive(true);
+                    if (mainImage != null && ammoSprite != null && objID < ammoSprite.Length) mainImage.sprite = ammoSprite[objID];
+                    if (mainTitle != null && ammoTitle != null && objID < ammoTitle.Length) mainTitle.text = ammoTitle[objID];
+                    ShowDoorHint("[E] Take " + (ammoTitle != null && objID < ammoTitle.Length ? ammoTitle[objID] : "Ammo"));
+
+                    if (Input.GetKeyDown(KeyCode.E))
                     {
-
-                        pickupPanel.SetActive(true);
-                        StartCoroutine(PickupShow());
-                     
-                    }
-
-                    objID = (int)hit.transform.gameObject.GetComponent<AmmoType>().chooseAmmo;
-                    Debug.Log("item no is" + objID);
-                    mainImage.sprite = ammoSprite[objID];
-                    mainTitle.text = ammoTitle[objID];
-
-                    if (Input.GetKeyUp(KeyCode.E))
-                    {
-                        if (objID == 0)
-                        {
-                            SaveScript.ammoAmount[0] += 12;
-                        }
-                        if (objID == 1)
-                        {
-                            SaveScript.ammoAmount[1] += 8;
-                        }
-                        audioPlayer.Play();
+                        if (objID == 0) SaveScript.ammoAmount[0] += 12;
+                        else if (objID == 1) SaveScript.ammoAmount[1] += 8;
                         SaveScript.change = true;
-                        Destroy(hit.transform.gameObject, 0.25f);
-
+                        PlayPickupSound(3);
+                        Destroy(target, 0.12f);
                     }
                 }
-
-
-                else if (hit.transform.gameObject.CompareTag("door"))
+                else if (target.CompareTag("door") && target.GetComponent<DoorType>() != null)
                 {
-                    SaveScript.doorObj = hit.transform.gameObject;
-                   
+                    hitSomething = true;
+                    SaveScript.doorObj = target;
+                    DoorType dt = target.GetComponent<DoorType>();
+                    objID = (int)dt.chooseDoor;
 
-                    objID = (int)hit.transform.gameObject.GetComponent<DoorType>().chooseDoor;
-                    if (hit.transform.gameObject.GetComponent<DoorType>().locked == true) 
+                    if (dt.locked)
                     {
-                        doorMessage.text = hit.transform.gameObject.GetComponent<DoorType>().message = "Locked. You need to use the "+ hit.transform.gameObject.GetComponent<DoorType>().chooseDoor + " key";
+                        ShowDoorHint("Locked — Requires " + dt.chooseDoor + " Key");
+                    }
+                    else
+                    {
+                        ShowDoorHint(dt.opened ? "[E] Close Door" : "[E] Open Door");
                     }
 
-                    if (hit.transform.gameObject.GetComponent<DoorType>().locked == false)
+                    if (Input.GetKeyDown(KeyCode.E) && !dt.locked)
                     {
-                        doorMessage.text = hit.transform.gameObject.GetComponent<DoorType>().message = "press E to open the door " ;
-                    }
-
-
-
-                    doorMessageObj.SetActive(true);
-                    doorMessage.text=hit.transform.gameObject.GetComponent<DoorType>().message;
-
-
-                    if (Input.GetKeyUp(KeyCode.E) && hit.transform.gameObject.GetComponent<DoorType>().locked==false)
-                    {
-                        audioPlayer.clip = pickupSounds[objID];
-                        audioPlayer.Play();
-
-                        if (hit.transform.gameObject.GetComponent<DoorType>().opened == false)
+                        PlayPickupSound(objID);
+                        Animator doorAnim = target.GetComponent<Animator>();
+                        if (!dt.opened)
                         {
-                            hit.transform.gameObject.GetComponent<DoorType>().message = "press E to close the door";
-                            hit.transform.gameObject.GetComponent<DoorType>().opened = true;
-                            hit.transform.gameObject.GetComponent<Animator>().SetTrigger("Open");
+                            dt.opened = true;
+                            if (doorAnim != null) doorAnim.SetTrigger("Open");
                         }
-
-                        else if (hit.transform.gameObject.GetComponent<DoorType>().opened == true)
+                        else
                         {
-                            hit.transform.gameObject.GetComponent<DoorType>().message = "press E to open the door";
-                            hit.transform.gameObject.GetComponent<DoorType>().opened = false;
-                            hit.transform.gameObject.GetComponent<Animator>().SetTrigger("Close");
+                            dt.opened = false;
+                            if (doorAnim != null) doorAnim.SetTrigger("Close");
                         }
-
-                        audioPlayer.Play();
-
                     }
                 }
-
-
+                else if (target.GetComponent<HideSpotInteractable>() != null || target.GetComponentInParent<HideSpotInteractable>() != null)
+                {
+                    hitSomething = true;
+                    var hsi = target.GetComponent<HideSpotInteractable>() ?? target.GetComponentInParent<HideSpotInteractable>();
+                    ShowDoorHint(SaveScript.isHidden ? "[E] Exit Hiding Locker" : "[E] Hide Inside Locker");
+                    if (Input.GetKeyDown(KeyCode.E))
+                    {
+                        hsi.ToggleHide(transform.root);
+                    }
+                }
+                else if (target.GetComponent<DayBorderGate>() != null || target.GetComponentInParent<DayBorderGate>() != null)
+                {
+                    hitSomething = true;
+                    var dbg = target.GetComponent<DayBorderGate>() ?? target.GetComponentInParent<DayBorderGate>();
+                    ShowDoorHint(dbg.GetInspectPrompt());
+                }
             }
-            else
-            {
-                pickupPanel.SetActive(false);
-                doorMessageObj.SetActive(false);
-                SaveScript.doorObj=null;
-            }
-        
-         
-        
         }
 
+        if (!hitSomething)
+        {
+            if (pickupPanel != null && pickupPanel.activeSelf) pickupPanel.SetActive(false);
+            if (doorMessageObj != null && doorMessageObj.activeSelf) doorMessageObj.SetActive(false);
+            SaveScript.doorObj = null;
+        }
 
+        // Firearms Raycast Damage (supports hitting ANY zombie body/head/limb collider)
         if (!SaveScript.inventoryOpen && Input.GetMouseButtonDown(0))
         {
             if (SaveScript.Weaponid == 4 && SaveScript.currAmmo[4] > 0)
             {
-                if (Physics.SphereCast(transform.position, 0.1f, transform.forward, out gunHit, 500))
+                if (Physics.SphereCast(transform.position, 0.14f, transform.forward, out gunHit, 250f, ~excludeLayers))
                 {
-                    if (gunHit.transform != null && gunHit.transform.gameObject.name == "Body")
-                    {
-                        var gd = gunHit.transform.gameObject.GetComponent<GunDamage>();
-                        if (gd != null) gd.SendGunDamage(gunHit.point);
-                    }
+                    ApplyBulletHit(gunHit, false);
                 }
             }
             else if (SaveScript.Weaponid == 5 && SaveScript.currAmmo[5] > 0)
             {
-                if (Physics.SphereCast(transform.position, 0.2f, transform.forward, out shotHits, 50))
+                if (Physics.SphereCast(transform.position, 0.35f, transform.forward, out shotHits, 60f, ~excludeLayers))
                 {
-                    if (shotHits.transform != null && shotHits.transform.gameObject.name == "Body")
-                    {
-                        var gd = shotHits.transform.gameObject.GetComponent<GunDamage>();
-                        if (gd != null) gd.SendShotDamage(shotHits.point);
-                    }
+                    ApplyBulletHit(shotHits, true);
                 }
             }
         }
-
     }
 
-
-
-    IEnumerator PickupShow()
+    void ApplyBulletHit(RaycastHit rh, bool isShotgun)
     {
-        yield return new WaitForSeconds(3);
-        pickupPanel.SetActive(false); // Disable the panel
+        if (rh.transform == null) return;
+
+        var gd = rh.transform.GetComponent<GunDamage>() ?? rh.transform.GetComponentInParent<GunDamage>() ?? rh.transform.GetComponentInChildren<GunDamage>();
+        if (gd != null)
+        {
+            if (isShotgun) gd.SendShotDamage(rh.point);
+            else gd.SendGunDamage(rh.point);
+            return;
+        }
+
+        var zd = rh.transform.GetComponent<ZombieDamages>() ?? rh.transform.GetComponentInParent<ZombieDamages>() ?? rh.transform.GetComponentInChildren<ZombieDamages>();
+        if (zd != null)
+        {
+            if (isShotgun) zd.ShotDamage(rh.point);
+            else zd.gunDamage(rh.point);
+        }
     }
 
+    void ShowDoorHint(string msg)
+    {
+        if (doorMessageObj != null) doorMessageObj.SetActive(true);
+        if (doorMessage != null) doorMessage.text = msg;
+    }
+
+    void PlayPickupSound(int idx)
+    {
+        if (audioPlayer != null && pickupSounds != null && pickupSounds.Length > 0)
+        {
+            int safeIdx = Mathf.Clamp(idx, 0, pickupSounds.Length - 1);
+            if (pickupSounds[safeIdx] != null)
+            {
+                audioPlayer.PlayOneShot(pickupSounds[safeIdx]);
+            }
+        }
+    }
 }

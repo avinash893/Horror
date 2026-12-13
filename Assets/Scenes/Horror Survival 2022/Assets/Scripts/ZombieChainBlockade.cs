@@ -4,45 +4,92 @@ using UnityEngine;
 
 public class ZombieChainBlockade : MonoBehaviour
 {
-    [Header("Dialogue / Caption")]
-    public string speakerName = "[SURVIVOR]";
+    [Header("Dialogue / Captions")]
+    public string speakerName = "[RECRUIT]";
     [TextArea(2, 4)]
-    public string dialogueText = "They must be hiding something... I need to break their chain to get out of it.";
+    public string dialogueText = "There must be something important inside of this zombie chain... I need to burn through them with a Molotov to break out.";
     public AudioClip dialogueVoice;
 
-    [Header("Blockade Settings")]
+    public string burnedSpeaker = "[RECRUIT]";
+    [TextArea(2, 4)]
+    public string burnedDialogueText = "The chain is burning! Now I just have to survive the wave until dawn to push past the border.";
+    public AudioClip burnedVoice;
+    public AudioClip burnWhooshClip;
+
+    [Header("Chained Gate References")]
     public bool hasTriggered = false;
-    public Animator[] chainedZombieAnimators;
-    public AudioSource groanAudioSource;
+    public bool isBurned = false;
+    public GameObject[] chainedZombies;
+    public GameObject fireEffectPrefab;
+    public DayBorderGate linkedBorderGate;
+    public AudioSource audioSource;
+
+    void Start()
+    {
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
+        if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
+    }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (hasTriggered) return;
-
+        if (hasTriggered || isBurned) return;
         if (other.CompareTag("Player"))
         {
             hasTriggered = true;
-
             if (DaySurvivalManager.Instance != null)
             {
                 DaySurvivalManager.Instance.PlayRadioCaption(speakerName, dialogueText, dialogueVoice);
             }
-
-            if (groanAudioSource != null)
+            if (chainedZombies != null)
             {
-                groanAudioSource.Play();
-            }
-
-            if (chainedZombieAnimators != null)
-            {
-                foreach (var anim in chainedZombieAnimators)
+                foreach (var z in chainedZombies)
                 {
-                    if (anim != null)
-                    {
-                        anim.SetTrigger("Alert");
-                    }
+                    if (z == null) continue;
+                    var anim = z.GetComponent<Animator>();
+                    if (anim != null) anim.SetTrigger("Alert");
                 }
             }
+        }
+    }
+
+    public void OnMolotovHit(Vector3 impactPoint)
+    {
+        if (isBurned) return;
+        isBurned = true;
+        SaveScript.chainBurned = true;
+
+        if (audioSource != null && burnWhooshClip != null)
+        {
+            audioSource.PlayOneShot(burnWhooshClip, 1f);
+        }
+
+        // Ignite every chained zombie cleanly
+        if (chainedZombies != null)
+        {
+            foreach (var z in chainedZombies)
+            {
+                if (z == null) continue;
+                if (fireEffectPrefab != null)
+                {
+                    Instantiate(fireEffectPrefab, z.transform.position + Vector3.up * 0.9f, Quaternion.identity);
+                }
+                var zd = z.GetComponentInChildren<ZombieDamages>();
+                if (zd != null) zd.FlameDeath();
+                else Destroy(z, 2.5f);
+            }
+        }
+
+        if (fireEffectPrefab != null)
+        {
+            Instantiate(fireEffectPrefab, transform.position + Vector3.up * 1.1f, Quaternion.identity);
+        }
+
+        SaveScript.AddScore(350, "Zombie Chain Burned");
+
+        if (DaySurvivalManager.Instance != null)
+        {
+            DaySurvivalManager.Instance.PlayRadioCaption(burnedSpeaker, burnedDialogueText, burnedVoice);
+            DaySurvivalManager.Instance.OnZombieChainBurned();
         }
     }
 }

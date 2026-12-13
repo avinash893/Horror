@@ -1,82 +1,115 @@
+using System.Collections;
 using UnityEngine;
 
 public class SucideBomber : MonoBehaviour
 {
-    private float distanceToPlayer;
-    public float attackDistance = 2f;
-    private GameObject Player;
-    public ParticleSystem blow; // Ensure to assign this in the Inspector
-    private bool adding = true;
+    public float attackDistance = 2.6f;
+    public float explosionRadius = 5.5f;
+    public ParticleSystem blow;
     public AudioSource blowSound;
     public AudioClip blowClip;
 
-    private bool hasPlayedSound = false; // Flag to track if sound has already played
+    private GameObject Player;
+    private bool hasDetonated = false;
+    private float pulsePhase = 0f;
+    private Light warningLight;
 
-    // Start is called before the first frame update
     void Start()
     {
-        blowSound = gameObject.GetComponent<AudioSource>();
-        Player = GameObject.Find("FPSController");
+        blowSound = GetComponent<AudioSource>();
+        if (blowSound == null) blowSound = gameObject.AddComponent<AudioSource>();
 
-        if (Player == null)
-        {
-            Debug.LogError("Player not found! Ensure the player object has the 'FPSController' tag.");
-        }
+        Player = GameObject.Find("FPSController");
+        warningLight = GetComponentInChildren<Light>();
 
         if (blow == null)
         {
-            Debug.LogError("Particle system for explosion not assigned! Please assign a ParticleSystem in the Inspector.");
-        }
-
-        if (blowSound == null || blowClip == null)
-        {
-            Debug.LogError("AudioSource or AudioClip is not assigned!");
+            var res = Resources.Load<GameObject>("AAA_ExplosionFX");
+            if (res != null) blow = res.GetComponent<ParticleSystem>();
+            if (blow == null)
+            {
+                var go = Resources.FindObjectsOfTypeAll<ParticleSystem>();
+                foreach (var ps in go)
+                {
+                    if (ps.gameObject.name.Contains("AAA_Explosion") || ps.gameObject.name.Contains("BigExplosion"))
+                    {
+                        blow = ps;
+                        break;
+                    }
+                }
+            }
         }
     }
 
-    // Update is called once per frame
     void Update()
     {
-        distanceToPlayer = Vector3.Distance(transform.position, Player.transform.position);
+        if (hasDetonated || Player == null) return;
 
-        // Check if player is within attack range
+        float distanceToPlayer = Vector3.Distance(transform.position, Player.transform.position);
+
+        // Visual pulsing warning as bomber nears player
+        if (warningLight != null)
+        {
+            float rate = distanceToPlayer < 8f ? 10f : 3f;
+            pulsePhase += Time.deltaTime * rate;
+            warningLight.intensity = 1.5f + Mathf.Abs(Mathf.Sin(pulsePhase)) * 3.5f;
+        }
+
         if (distanceToPlayer <= attackDistance)
         {
-            // Check if sound has not already played
-            if (!hasPlayedSound)
+            Detonate(false);
+        }
+    }
+
+    public void Detonate(bool killedFromRange)
+    {
+        if (hasDetonated) return;
+        hasDetonated = true;
+
+        // Spawn explosion VFX
+        if (blow != null)
+        {
+            Instantiate(blow, transform.position + Vector3.up * 0.8f, Quaternion.identity);
+        }
+
+        if (blowSound != null && blowClip != null)
+        {
+            blowSound.clip = blowClip;
+            blowSound.Play();
+        }
+
+        // AoE Damage to player with distance falloff
+        if (Player != null)
+        {
+            float dist = Vector3.Distance(transform.position, Player.transform.position);
+            if (dist <= explosionRadius)
             {
-                if (blow != null)
-                {
-                    if (blowSound != null && blowClip != null)
-                    {
-                        blowSound.clip = blowClip;  // Assign the explosion clip
-                        Debug.Log("Playing explosion sound");
-                        blowSound.Play(); // Play the explosion sound
-                        Instantiate(blow, transform.position, Quaternion.identity); // Instantiate the explosion effect
-                    }
-                    else
-                    {
-                        Debug.LogWarning("blowSound or blowClip is not assigned properly.");
-                    }
-                }
-
-                // Apply damage and infection
-                SaveScript.health -= 25;
-                SaveScript.infection += 10;
-
-                // Remove from chasing list
-                if (SaveScript.zommbieChasing.Contains(gameObject))
-                {
-                    SaveScript.zommbieChasing.Remove(gameObject);
-                    adding = true;
-                }
-
-                // Set the flag so the sound doesn't play again
-                hasPlayedSound = true;
-
-                // Destroy the object after a delay to let sound play
-                Destroy(gameObject, blowSound.clip.length);
+                float falloff = 1f - Mathf.Clamp01(dist / explosionRadius);
+                int hpDmg = Mathf.RoundToInt((killedFromRange ? 18f : 36f) * Mathf.Max(0.35f, falloff));
+                float infAdd = (killedFromRange ? 8f : 18f) * Mathf.Max(0.35f, falloff);
+                SaveScript.health = Mathf.Max(0, SaveScript.health - hpDmg);
+                SaveScript.infection = Mathf.Min(100f, SaveScript.infection + infAdd);
             }
         }
+
+        // Chain-kill nearby zombies
+        Collider[] cols = Physics.OverlapSphere(transform.position, explosionRadius * 0.85f);
+        foreach (var c in cols)
+        {
+            if (c.transform.IsChildOf(transform)) continue;
+            var zd = c.GetComponentInParent<ZombieDamages>();
+            if (zd != null) zd.FlameDeath();
+        }
+
+        if (SaveScript.zommbieChasing.Contains(gameObject))
+        {
+            SaveScript.zommbieChasing.Remove(gameObject);
+        }
+
+        foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+        foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
+
+        float delay = (blowClip != null) ? blowClip.length : 1.5f;
+        Destroy(gameObject, delay);
     }
 }

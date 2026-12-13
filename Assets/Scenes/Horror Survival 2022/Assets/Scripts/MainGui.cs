@@ -15,20 +15,22 @@ public class MainGui : MonoBehaviour
     public TextMeshProUGUI healthText;
     public TextMeshProUGUI staminaText;
     public TextMeshProUGUI infectionText;
+    public TextMeshProUGUI conditionStatusText;
 
     [Header("Legacy UI Text (Fallback)")]
     public Text healthAmt;
     public Text staminaAmt;
     public Text infectionAmt;
 
-    [Header("AAA Restrained Palette")]
-    public Color healthNormalColor = new Color(0.78f, 0.16f, 0.16f, 1f);     // Deep arterial crimson
-    public Color healthCriticalColor = new Color(0.92f, 0.22f, 0.22f, 1f);   // Bright pulsing warning
-    public Color staminaNormalColor = new Color(0.08f, 0.58f, 0.85f, 1f);    // Tactical muted slate-cyan
-    public Color staminaLowColor = new Color(0.85f, 0.52f, 0.12f, 1f);       // Exhaustion amber
-    public Color infectionCleanColor = new Color(0.12f, 0.65f, 0.32f, 0.8f);  // Low toxicity olive
-    public Color infectionWarningColor = new Color(0.82f, 0.48f, 0.08f, 1f); // Moderate toxicity amber
-    public Color infectionSevereColor = new Color(0.72f, 0.12f, 0.12f, 1f);  // Lethal septic red
+    [Header("Resident Evil Authentic Palette")]
+    public Color healthFineColor = new Color(0.18f, 0.72f, 0.36f, 1f);      // Medical green FINE
+    public Color healthCautionColor = new Color(0.86f, 0.64f, 0.14f, 1f);   // Amber CAUTION
+    public Color healthDangerColor = new Color(0.78f, 0.15f, 0.15f, 1f);    // Crimson DANGER
+    public Color staminaNormalColor = new Color(0.68f, 0.72f, 0.78f, 0.9f); // Restrained tactical slate
+    public Color staminaLowColor = new Color(0.82f, 0.50f, 0.12f, 1f);
+    public Color infectionCleanColor = new Color(0.24f, 0.62f, 0.36f, 0.75f);
+    public Color infectionWarningColor = new Color(0.75f, 0.45f, 0.12f, 1f);
+    public Color infectionSevereColor = new Color(0.58f, 0.16f, 0.65f, 1f); // Poison/Infection violet-red
 
     private float currentHealthFill = 1f;
     private float currentStaminaFill = 1f;
@@ -36,79 +38,70 @@ public class MainGui : MonoBehaviour
 
     void Update()
     {
-        // 1. Target fills (0..1)
         float targetHealth = Mathf.Clamp01(SaveScript.health / 100f);
         float targetStamina = Mathf.Clamp01(SaveScript.stamina / 100f);
         float targetInfection = Mathf.Clamp01(SaveScript.infection / 100f);
 
-        // 2. Smooth physical damping
         currentHealthFill = Mathf.Lerp(currentHealthFill, targetHealth, Time.deltaTime * 7f);
         currentStaminaFill = Mathf.Lerp(currentStaminaFill, targetStamina, Time.deltaTime * 12f);
         currentInfectionFill = Mathf.Lerp(currentInfectionFill, targetInfection, Time.deltaTime * 5f);
 
-        // 3. Health Bar
+        Color activeHpColor;
+        string statusWord;
+        if (SaveScript.infection >= 75f)
+        {
+            activeHpColor = infectionSevereColor;
+            statusWord = "INFECTED";
+        }
+        else if (targetHealth > 0.70f)
+        {
+            activeHpColor = healthFineColor;
+            statusWord = "FINE";
+        }
+        else if (targetHealth > 0.28f)
+        {
+            activeHpColor = healthCautionColor;
+            statusWord = "CAUTION";
+        }
+        else
+        {
+            float pulse = 0.78f + Mathf.PingPong(Time.time * 2.6f, 0.22f);
+            activeHpColor = new Color(healthDangerColor.r * pulse, healthDangerColor.g * pulse, healthDangerColor.b * pulse, 1f);
+            statusWord = "DANGER";
+        }
+
         if (healthBarFill != null)
         {
             healthBarFill.fillAmount = currentHealthFill;
-            if (targetHealth < 0.25f)
-            {
-                // Subtle heartbeat pulse
-                float pulse = 0.75f + Mathf.PingPong(Time.time * 2.5f, 0.25f);
-                healthBarFill.color = new Color(healthCriticalColor.r * pulse, healthCriticalColor.g * pulse, healthCriticalColor.b * pulse, 1f);
-            }
-            else
-            {
-                healthBarFill.color = healthNormalColor;
-            }
+            healthBarFill.color = activeHpColor;
         }
 
-        // 4. Stamina Bar
+        if (conditionStatusText != null)
+        {
+            conditionStatusText.text = statusWord;
+            conditionStatusText.color = activeHpColor;
+        }
+
         if (staminaBarFill != null)
         {
             staminaBarFill.fillAmount = currentStaminaFill;
-            staminaBarFill.color = targetStamina < 0.2f ? staminaLowColor : staminaNormalColor;
+            staminaBarFill.color = targetStamina < 0.22f ? staminaLowColor : staminaNormalColor;
         }
 
-        // 5. Infection Bar
         if (infectionBarFill != null)
         {
             infectionBarFill.fillAmount = currentInfectionFill;
-            if (targetInfection < 0.30f)
-                infectionBarFill.color = infectionCleanColor;
-            else if (targetInfection < 0.70f)
-                infectionBarFill.color = infectionWarningColor;
-            else
-                infectionBarFill.color = infectionSevereColor;
+            if (targetInfection < 0.30f) infectionBarFill.color = infectionCleanColor;
+            else if (targetInfection < 0.75f) infectionBarFill.color = infectionWarningColor;
+            else infectionBarFill.color = infectionSevereColor;
         }
 
-        // 6. Value Readouts
-        if (healthText != null)
-        {
-            healthText.text = Mathf.CeilToInt(SaveScript.health).ToString();
-        }
+        if (healthText != null) healthText.text = Mathf.CeilToInt(SaveScript.health).ToString();
+        if (staminaText != null) staminaText.text = Mathf.CeilToInt(SaveScript.stamina).ToString();
+        if (infectionText != null) infectionText.text = Mathf.CeilToInt(SaveScript.infection) + "%";
 
-        if (staminaText != null)
-        {
-            staminaText.text = Mathf.CeilToInt(SaveScript.stamina).ToString();
-        }
-
-        if (infectionText != null)
-        {
-            if (SaveScript.infection <= 0f)
-                infectionText.text = "0%";
-            else
-                infectionText.text = Mathf.CeilToInt(SaveScript.infection) + "%";
-        }
-
-        // 7. Legacy Fallbacks
         if (healthAmt != null) healthAmt.text = SaveScript.health.ToString("F0") + "%";
         if (staminaAmt != null) staminaAmt.text = SaveScript.stamina.ToString("F0") + "%";
-        if (infectionAmt != null)
-        {
-            infectionAmt.text = SaveScript.infection.ToString("F0") + "%";
-            if (SaveScript.infection < 20) infectionAmt.color = Color.green;
-            else if (SaveScript.infection < 80) infectionAmt.color = Color.yellow;
-            else infectionAmt.color = infectionSevereColor;
-        }
+        if (infectionAmt != null) infectionAmt.text = SaveScript.infection.ToString("F0") + "%";
     }
 }

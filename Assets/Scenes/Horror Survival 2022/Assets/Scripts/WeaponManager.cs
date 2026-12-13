@@ -1,11 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 public class WeaponManager : MonoBehaviour
 {
-    public enum  weaponSelect
+    public enum weaponSelect
     {
         knife,
         cleaver,
@@ -20,217 +19,314 @@ public class WeaponManager : MonoBehaviour
 
     public weaponSelect choosenWeapon;
     public GameObject[] weapons;
-    //private int WeaponId = 0;// Start is called before the first frame update
     private Animator anim;
     private AudioSource audioPlayer;
     public AudioClip[] weaponSounds;
-    private int currentWeaponId;
+    private int currentWeaponId = -1;
 
     [Header("Spray Settings")]
-    private bool spraySoundOn=false;
+    private bool spraySoundOn = false;
     public GameObject sprayPanel;
-
-    private bool sprayEmpty=false;
+    private bool sprayEmpty = false;
     private bool stopSpray = false;
 
-   
-    public static bool bottleThrow=false;
-    public static bool molotovBottleThrow=false;
-
+    public static bool bottleThrow = false;
+    public static bool molotovBottleThrow = false;
 
     public AudioClip[] reloadsounds;
+
+    private Light muzzleLight;
+    private Coroutine muzzleRoutine;
 
     void Start()
     {
         SaveScript.Weaponid = (int)choosenWeapon;
-        
         if (SaveScript.Weaponid < 0 || SaveScript.Weaponid >= weapons.Length)
         {
-            SaveScript.Weaponid = (int)WeaponManager.weaponSelect.knife;
+            SaveScript.Weaponid = (int)weaponSelect.knife;
         }
         anim = GetComponent<Animator>();
+        audioPlayer = GetComponent<AudioSource>();
         ChangeWeapons();
-        audioPlayer = GetComponent<AudioSource>();  
+
+        var mlGo = new GameObject("MuzzleFlashLight");
+        mlGo.transform.SetParent(transform, false);
+        mlGo.transform.localPosition = new Vector3(0.2f, -0.05f, 0.7f);
+        muzzleLight = mlGo.AddComponent<Light>();
+        muzzleLight.type = LightType.Point;
+        muzzleLight.color = new Color(1f, 0.78f, 0.42f);
+        muzzleLight.range = 10f;
+        muzzleLight.intensity = 4.5f;
+        muzzleLight.enabled = false;
     }
 
-    // Update is called once per frame
+    public static bool CanCraftMolotov()
+    {
+        return SaveScript.weaponAmount[7] > 0 && SaveScript.itemAmount[3] > 0 && SaveScript.itemAmount[2] > 0;
+    }
+
     void Update()
     {
+        if (SaveScript.isMenuActive) return;
 
-        if (SaveScript.isMenuActive == false)
+        if (SaveScript.Weaponid != currentWeaponId)
         {
-            if (SaveScript.Weaponid != currentWeaponId)
-            {
-                ChangeWeapons();
-            }
+            ChangeWeapons();
+        }
 
-
-            if (SaveScript.inventoryOpen)
+        if (SaveScript.inventoryOpen || (MissionManager.Instance != null && MissionManager.Instance.isOverlayOpen))
+        {
+            if (anim != null)
             {
-                // Reset any queued attacks or input
                 anim.ResetTrigger("Attack");
                 anim.ResetTrigger("release");
-                return; // Skip the attack logic if inventory is open
             }
-            if (Input.GetMouseButtonDown(0))
-            {
-                if (SaveScript.inventoryOpen == false)
-                {
-                    bool canAttack = false;
-                    if (SaveScript.Weaponid < 4)
-                    {
-                        canAttack = SaveScript.stamina > 10;
-                    }
-                    else if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
-                    {
-                        canAttack = SaveScript.currAmmo[SaveScript.Weaponid] > 0;
-                    }
+            return;
+        }
 
-                    if (canAttack)
+        // Quick-switch weapons via number keys 1..9
+        HandleWeaponHotkeys();
+
+        // Quick-craft & equip Molotov with [M] when Bottle + Rag + Lighter are in inventory
+        if (Input.GetKeyDown(KeyCode.M))
+        {
+            if (CanCraftMolotov())
+            {
+                SaveScript.weaponsPickedUp[8] = true;
+                SaveScript.Weaponid = (int)weaponSelect.bottleWithCloth;
+                if (ScoreManager.Instance != null)
+                    ScoreManager.Instance.OnScoreAdded(0, "MOLOTOV EQUIPPED — RIGHT CLICK TO AIM, LEFT CLICK TO THROW");
+                if (audioPlayer != null && reloadsounds != null && reloadsounds.Length > 0 && reloadsounds[0] != null)
+                    audioPlayer.PlayOneShot(reloadsounds[0], 0.7f);
+            }
+            else if (ScoreManager.Instance != null)
+            {
+                ScoreManager.Instance.OnScoreAdded(0, "NEED BOTTLE + RAG + LIGHTER");
+            }
+        }
+
+        if (Input.GetMouseButtonDown(0))
+        {
+            bool canAttack = false;
+            if (SaveScript.Weaponid < 4)
+            {
+                canAttack = SaveScript.stamina > 10;
+            }
+            else if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
+            {
+                canAttack = SaveScript.currAmmo[SaveScript.Weaponid] > 0;
+            }
+            else if (SaveScript.Weaponid == 7)
+            {
+                canAttack = SaveScript.weaponAmount[7] > 0;
+            }
+            else if (SaveScript.Weaponid == 8)
+            {
+                canAttack = CanCraftMolotov() || SaveScript.weaponAmount[8] > 0;
+            }
+
+            if (canAttack)
+            {
+                if (anim != null) anim.SetTrigger("Attack");
+                if (audioPlayer != null && weaponSounds != null && SaveScript.Weaponid < weaponSounds.Length && weaponSounds[SaveScript.Weaponid] != null)
+                {
+                    audioPlayer.clip = weaponSounds[SaveScript.Weaponid];
+                    audioPlayer.Play();
+                }
+
+                if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
+                {
+                    SaveScript.gunUsed = true;
+                    SaveScript.currAmmo[SaveScript.Weaponid]--;
+                    TriggerMuzzleFlash();
+                    StartCoroutine(ClearGunUsedFlag());
+                }
+                else if (SaveScript.Weaponid == 7)
+                {
+                    StartCoroutine(FallbackBottleThrow(false));
+                }
+                else if (SaveScript.Weaponid == 8)
+                {
+                    StartCoroutine(FallbackBottleThrow(true));
+                }
+            }
+            else
+            {
+                if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
+                {
+                    if (audioPlayer != null && weaponSounds != null && weaponSounds.Length > 8 && weaponSounds[8] != null)
                     {
-                        anim.SetTrigger("Attack");
-                        if (SaveScript.Weaponid < weaponSounds.Length && weaponSounds[SaveScript.Weaponid] != null)
-                        {
-                            audioPlayer.clip = weaponSounds[SaveScript.Weaponid];
-                            audioPlayer.Play();
-                        }
-                        if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
-                        {
-                            SaveScript.gunUsed = true;
-                            SaveScript.currAmmo[SaveScript.Weaponid]--;
-                        }
-                    }
-                    else
-                    {
-                        if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
-                        {
-                            if (weaponSounds.Length > 8 && weaponSounds[8] != null)
-                            {
-                                audioPlayer.clip = weaponSounds[8];
-                                audioPlayer.Play();
-                            }
-                        }
+                        audioPlayer.clip = weaponSounds[8];
+                        audioPlayer.Play();
                     }
                 }
             }
+        }
 
-            //for Spray
-            if (Input.GetMouseButton(0) && sprayPanel.GetComponent<SprayScript>().sprayAmount > 0.0f)
+        // Spray handling
+        var sprayScript = sprayPanel != null ? sprayPanel.GetComponent<SprayScript>() : null;
+        if (sprayScript != null)
+        {
+            if (Input.GetMouseButton(0) && sprayScript.sprayAmount > 0.0f)
             {
                 sprayEmpty = false;
                 stopSpray = false;
-                if (SaveScript.Weaponid == (int)weaponSelect.sprayCan && SaveScript.inventoryOpen == false)
+                if (SaveScript.Weaponid == (int)weaponSelect.sprayCan && !spraySoundOn)
                 {
-                    if (!spraySoundOn)
-                    {
-                        spraySoundOn = true;
-                        anim.SetTrigger("Attack");
-                        StartCoroutine(startSpraySound());
-                    }
+                    spraySoundOn = true;
+                    if (anim != null) anim.SetTrigger("Attack");
+                    StartCoroutine(startSpraySound());
                 }
             }
-            else if (Input.GetMouseButtonUp(0) || sprayPanel.GetComponent<SprayScript>().sprayAmount <= 0.0f)
+            else if (Input.GetMouseButtonUp(0) || sprayScript.sprayAmount <= 0.0f)
             {
-                if (SaveScript.Weaponid == (int)weaponSelect.sprayCan && !SaveScript.inventoryOpen && stopSpray == false)
+                if (SaveScript.Weaponid == (int)weaponSelect.sprayCan && !stopSpray)
                 {
-                    anim.SetTrigger("release");
+                    if (anim != null) anim.SetTrigger("release");
                     spraySoundOn = false;
-                    audioPlayer.Stop();
-                    audioPlayer.loop = false;
+                    if (audioPlayer != null)
+                    {
+                        audioPlayer.Stop();
+                        audioPlayer.loop = false;
+                    }
                     stopSpray = true;
                 }
             }
-            if (sprayPanel.GetComponent<SprayScript>().sprayAmount <= 0 && sprayEmpty == false)
+
+            if (sprayScript.sprayAmount <= 0 && !sprayEmpty)
             {
                 sprayEmpty = true;
-                if (SaveScript.weaponAmount[6] > 0)
-                    SaveScript.weaponAmount[6]--;
-                if (SaveScript.weaponAmount[6] == 0)
-                {
-                    SaveScript.weaponsPickedUp[6] = false;
-                }
+                if (SaveScript.weaponAmount[6] > 0) SaveScript.weaponAmount[6]--;
+                if (SaveScript.weaponAmount[6] <= 0) SaveScript.weaponsPickedUp[6] = false;
             }
+        }
 
-            if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
+        // Reload Pistol / Shotgun
+        if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
+        {
+            if (Input.GetKeyDown(KeyCode.R))
             {
-                if (Input.GetKeyDown(KeyCode.R))
+                int ammoIdx = SaveScript.Weaponid - 4;
+                if (ammoIdx >= 0 && ammoIdx < SaveScript.ammoAmount.Length && SaveScript.ammoAmount[ammoIdx] > 0)
                 {
-                    int ammoIdx = SaveScript.Weaponid - 4;
-                    if (ammoIdx >= 0 && ammoIdx < SaveScript.ammoAmount.Length && SaveScript.ammoAmount[ammoIdx] > 0)
+                    SaveScript.currAmmo[SaveScript.Weaponid] += SaveScript.ammoAmount[ammoIdx];
+                    SaveScript.ammoAmount[ammoIdx] = 0;
+
+                    if (anim != null) anim.SetTrigger("Reload");
+                    if (audioPlayer != null && reloadsounds != null && ammoIdx < reloadsounds.Length && reloadsounds[ammoIdx] != null)
                     {
-                        SaveScript.currAmmo[SaveScript.Weaponid] += SaveScript.ammoAmount[ammoIdx];
-                        SaveScript.ammoAmount[ammoIdx] = 0;
-
-                        anim.SetTrigger("Reload");
-
-                        if (ammoIdx < reloadsounds.Length && reloadsounds[ammoIdx] != null)
-                        {
-                            audioPlayer.clip = reloadsounds[ammoIdx];
-                            audioPlayer.Play();
-                        }
+                        audioPlayer.clip = reloadsounds[ammoIdx];
+                        audioPlayer.Play();
                     }
                 }
             }
         }
     }
-   
-   private void ChangeWeapons()
+
+    void HandleWeaponHotkeys()
     {
+        for (int i = 0; i < 9; i++)
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+            {
+                if (i == 8 && CanCraftMolotov())
+                {
+                    SaveScript.Weaponid = 8;
+                    return;
+                }
+                if (i < SaveScript.weaponsPickedUp.Length && SaveScript.weaponsPickedUp[i])
+                {
+                    SaveScript.Weaponid = i;
+                    return;
+                }
+            }
+        }
+    }
+
+    void TriggerMuzzleFlash()
+    {
+        if (muzzleLight == null) return;
+        if (muzzleRoutine != null) StopCoroutine(muzzleRoutine);
+        muzzleRoutine = StartCoroutine(FlashMuzzle());
+    }
+
+    IEnumerator FlashMuzzle()
+    {
+        muzzleLight.enabled = true;
+        yield return new WaitForSeconds(0.06f);
+        muzzleLight.enabled = false;
+    }
+
+    IEnumerator ClearGunUsedFlag()
+    {
+        yield return new WaitForSeconds(4f);
+        SaveScript.gunUsed = false;
+    }
+
+    IEnumerator FallbackBottleThrow(bool isMolotov)
+    {
+        yield return new WaitForSeconds(0.32f);
+        // Ensure throw fires even if animation clip lacks event on this controller state
+        if (isMolotov)
+        {
+            if (!molotovBottleThrow && SaveScript.Weaponid == 8) molotovBottleThrow = true;
+        }
+        else
+        {
+            if (!bottleThrow && SaveScript.Weaponid == 7) bottleThrow = true;
+        }
+    }
+
+    private void ChangeWeapons()
+    {
+        if (weapons == null || weapons.Length == 0) return;
+
         foreach (GameObject weapon in weapons)
-        { 
-            weapon.SetActive(false);
+        {
+            if (weapon != null) weapon.SetActive(false);
         }
 
-        weapons[SaveScript.Weaponid].SetActive(true);
-        Debug.Log("Activated weapon: " + SaveScript.Weaponid + " (" + weapons[SaveScript.Weaponid].name + ")");
+        int id = Mathf.Clamp(SaveScript.Weaponid, 0, weapons.Length - 1);
+        if (weapons[id] != null) weapons[id].SetActive(true);
 
-        choosenWeapon = (weaponSelect)SaveScript.Weaponid;
-        anim.SetInteger("weaponId", SaveScript.Weaponid);
-        anim.SetBool("weaponChange", true);
-        currentWeaponId = SaveScript.Weaponid;
-        anim.ResetTrigger("Attack");  // Reset any attack triggers to prevent automatic action
-        anim.ResetTrigger("release"); // Reset any release triggers if needed
+        choosenWeapon = (weaponSelect)id;
+        if (anim != null)
+        {
+            anim.SetInteger("weaponId", id);
+            anim.SetBool("weaponChange", true);
+            anim.ResetTrigger("Attack");
+            anim.ResetTrigger("release");
+        }
+        currentWeaponId = id;
 
         MoveWeapon();
         StartCoroutine(WeaponReset());
     }
+
     private void MoveWeapon()
     {
-        Transform weaponTransform = weapons[SaveScript.Weaponid].transform;
+        Transform weaponTransform = weapons[SaveScript.Weaponid] != null ? weapons[SaveScript.Weaponid].transform : null;
+        if (weaponTransform == null) return;
 
         switch (choosenWeapon)
         {
-            case weaponSelect.knife:
-            case weaponSelect.cleaver:
-            case weaponSelect.bat:
-                break;
             case weaponSelect.pistol:
                 weaponTransform.localPosition = new Vector3(0.0564f, 0.0102f, -0.1063f);
                 break;
-            case weaponSelect.shotgun:
-                break;
             case weaponSelect.Axe:
-            
                 weaponTransform.localPosition = new Vector3(0.082f, 0.098f, -0.114f);
                 break;
             case weaponSelect.sprayCan:
                 weaponTransform.localPosition = new Vector3(0.011f, -0.026f, -0.077f);
-
-
                 break;
             case weaponSelect.bottle:
+            case weaponSelect.bottleWithCloth:
                 weaponTransform.localPosition = new Vector3(-0.047f, -0.139f, -0.059f);
-
-
                 break;
-
             default:
-             
                 break;
         }
     }
-    
-
 
     public void BottleThrow()
     {
@@ -241,39 +337,27 @@ public class WeaponManager : MonoBehaviour
     {
         molotovBottleThrow = true;
     }
+
     public void loadAnotherBottle()
     {
-        if (SaveScript.Weaponid == 7 )
-        {
-            ChangeWeapons();
-            
-
-        }
-
+        if (SaveScript.Weaponid == 7) ChangeWeapons();
     }
 
     public void loadAnotherFireBottle()
     {
-        if (SaveScript.Weaponid == 8)
-        {
-            ChangeWeapons();
-
-
-        }
-
+        if (SaveScript.Weaponid == 8) ChangeWeapons();
     }
-
 
     IEnumerator WeaponReset()
     {
         yield return new WaitForSeconds(0.8f);
-        anim.SetBool("weaponChange", false);
+        if (anim != null) anim.SetBool("weaponChange", false);
     }
 
     IEnumerator startSpraySound()
     {
         yield return new WaitForSeconds(0.3f);
-        if (spraySoundOn)
+        if (spraySoundOn && audioPlayer != null && weaponSounds != null && SaveScript.Weaponid < weaponSounds.Length)
         {
             audioPlayer.clip = weaponSounds[SaveScript.Weaponid];
             audioPlayer.Play();

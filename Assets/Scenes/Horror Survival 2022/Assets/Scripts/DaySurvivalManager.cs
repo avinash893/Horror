@@ -13,6 +13,8 @@ public class DaySurvivalManager : MonoBehaviour
     public class DayCheckpoint
     {
         public string checkpointName;
+        public string morningWarningTitle;
+        public string morningWarningDetail;
         public Vector3 spawnPosition;
         public float spawnRotationY;
         [TextArea(2, 4)]
@@ -20,33 +22,38 @@ public class DaySurvivalManager : MonoBehaviour
         public AudioClip voiceClip;
     }
 
-    [Header("Survival Settings")]
+    [Header("4-Day Survival Settings")]
     public int currentDay = 1;
-    public const int MaxDays = 10;
-    public float dayDuration = 180f; // 3 minutes per night
+    public const int MaxDays = 4;
+    public float dayDuration = 95f; // Crisp pacing per survival wave (~1m 35s)
     public float timer;
     public bool isDayActive = true;
 
-    [Header("10 Checkpoint Spawns")]
-    public DayCheckpoint[] checkpoints = new DayCheckpoint[10];
+    [Header("4-Day Story Checkpoints & Wave Sectors")]
+    public DayCheckpoint[] checkpoints = new DayCheckpoint[4];
+
+    [Header("Day-Gated Natural Sector Borders")]
+    public DayBorderGate[] borderGates;
 
     [Header("References")]
     public Transform playerTransform;
     public CharacterController playerCharacterController;
     public YouWonScreen youWonScreen;
     public Transform extractionBoat;
-    public float extractionRadius = 8f;
+    public float extractionRadius = 9f;
     public AudioSource radioAudioSource;
+    public AudioClip morningSirenClip;
+    public AudioClip victoryClip;
 
     [Header("Night Zombie Wave Settings")]
     public GameObject[] zombiePrefabs;
-    public int baseWaveZombies = 4;
-    public int waveZombiesPerDay = 2;
-    public float waveSpawnRadiusMin = 22f;
-    public float waveSpawnRadiusMax = 42f;
+    public int baseWaveZombies = 5;
+    public int waveZombiesPerDay = 3;
+    public float waveSpawnRadiusMin = 18f;
+    public float waveSpawnRadiusMax = 38f;
     private List<GameObject> activeWaveZombies = new List<GameObject>();
     private float trickleTimer = 0f;
-    private float trickleInterval = 40f;
+    private float trickleInterval = 22f;
 
     [Header("UI - Day & Timer")]
     public TextMeshProUGUI dayText;
@@ -54,15 +61,22 @@ public class DaySurvivalManager : MonoBehaviour
     public GameObject dayTransitionBanner;
     public TextMeshProUGUI transitionDayText;
 
+    [Header("UI - Morning Wave Warning")]
+    public GameObject warningBanner;
+    public TextMeshProUGUI warningTitleText;
+    public TextMeshProUGUI warningSubtitleText;
+    private Coroutine warningCoroutine;
+
     [Header("UI - Captions (Radio / Subtitles)")]
     public GameObject captionPanel;
     public TextMeshProUGUI speakerText;
     public TextMeshProUGUI captionBodyText;
     public bool captionsEnabled = true;
     public float captionDuration = 8f;
-    public float typewriterSpeed = 0.025f;
+    public float typewriterSpeed = 0.022f;
     private Coroutine captionCoroutine;
     private bool gameWon = false;
+    private bool waitingForChainBurn = false;
 
     void Awake()
     {
@@ -96,8 +110,12 @@ public class DaySurvivalManager : MonoBehaviour
 
         InitializeZombiePrefabs();
 
+        // Always start from single starting point on Day 1
         currentDay = Mathf.Clamp(SaveScript.currentDay, 1, MaxDays);
-        SpawnPlayerAtDay(currentDay);
+        if (currentDay == 1)
+        {
+            SpawnPlayerAtDay(1);
+        }
         StartDay(currentDay);
     }
 
@@ -127,7 +145,7 @@ public class DaySurvivalManager : MonoBehaviour
     {
         if (gameWon) return;
 
-        // Toggle caption option with 'C' key
+        // Toggle caption option with 'C' key (default ON)
         if (Input.GetKeyDown(KeyCode.C))
         {
             captionsEnabled = !captionsEnabled;
@@ -137,16 +155,14 @@ public class DaySurvivalManager : MonoBehaviour
             }
         }
 
-        // Night timer progression
         if (isDayActive)
         {
-            if (timer > 0)
+            if (timer > 0f)
             {
                 timer -= Time.deltaTime;
                 UpdateHUD();
 
-                // Zombie wave trickle / reinforcement check
-                if (timer > 15f)
+                if (timer > 12f)
                 {
                     trickleTimer += Time.deltaTime;
                     if (trickleTimer >= trickleInterval)
@@ -156,31 +172,28 @@ public class DaySurvivalManager : MonoBehaviour
                         int maxAlive = baseWaveZombies + (currentDay - 1) * waveZombiesPerDay;
                         if (activeWaveZombies.Count < maxAlive)
                         {
-                            int idx = Mathf.Clamp(currentDay - 1, 0, checkpoints.Length - 1);
-                            SpawnSingleWaveZombie(checkpoints[idx].spawnPosition);
+                            Vector3 anchor = playerTransform != null ? playerTransform.position : checkpoints[currentDay - 1].spawnPosition;
+                            SpawnSingleWaveZombie(anchor, currentDay);
                         }
                     }
                 }
 
-                if (timer <= 0)
+                if (timer <= 0f)
                 {
-                    timer = 0;
+                    timer = 0f;
                     UpdateHUD();
                     OnDayCompleted();
                 }
             }
         }
 
-        // Day 10 Extraction Check
-        if (currentDay == MaxDays && !gameWon)
+        // Day 4 Extraction Boat Win Check
+        if (currentDay >= MaxDays && !gameWon && extractionBoat != null && playerTransform != null)
         {
-            if (extractionBoat != null && playerTransform != null)
+            float dist = Vector3.Distance(playerTransform.position, extractionBoat.position);
+            if (dist <= extractionRadius)
             {
-                float dist = Vector3.Distance(playerTransform.position, extractionBoat.position);
-                if (dist <= extractionRadius)
-                {
-                    TriggerExtractionWin();
-                }
+                TriggerExtractionWin();
             }
         }
     }
@@ -188,32 +201,66 @@ public class DaySurvivalManager : MonoBehaviour
     public void ResetPlayerStats()
     {
         SaveScript.health = 100;
+        FirstPersonController.FpsStamina = 100f;
         SaveScript.stamina = 100f;
         SaveScript.infection = 0f;
     }
 
     public void StartDay(int day)
     {
-        currentDay = day;
-        SaveScript.currentDay = day;
+        currentDay = Mathf.Clamp(day, 1, MaxDays);
+        SaveScript.currentDay = currentDay;
         timer = dayDuration;
         isDayActive = true;
         trickleTimer = 0f;
+        waitingForChainBurn = false;
 
-        // Reset player status to full on every new day
+        // Reset vitals cleanly on each morning
         ResetPlayerStats();
 
-        // Spawn night wave around the shelter
-        SpawnNightWave(day);
+        // Unlock any natural sector border gates up to this day
+        RefreshBorderGates();
+
+        // Morning wave warning + siren
+        ShowMorningWarning(currentDay);
+
+        // Spawn sector wave tailored to this day (Walkers, Fast Runners, Blast Zombies, Brutes)
+        SpawnNightWave(currentDay);
 
         UpdateHUD();
 
-        int idx = day - 1;
+        int idx = currentDay - 1;
         if (idx >= 0 && idx < checkpoints.Length)
         {
-            string transmission = checkpoints[idx].radioTransmission;
-            AudioClip voice = checkpoints[idx].voiceClip;
-            PlayRadioCaption("[HQ COMMAND RADIO]", transmission, voice);
+            PlayRadioCaption("[CAPTAIN]", checkpoints[idx].radioTransmission, checkpoints[idx].voiceClip);
+        }
+
+        if (MissionManager.Instance != null)
+        {
+            if (currentDay == 1) MissionManager.Instance.NotifyNewMission(0);
+            else if (currentDay == 2) MissionManager.Instance.NotifyNewMission(1);
+            else if (currentDay >= 3) MissionManager.Instance.NotifyNewMission(2);
+        }
+    }
+
+    void RefreshBorderGates()
+    {
+        if (borderGates == null || borderGates.Length == 0)
+        {
+            borderGates = FindObjectsOfType<DayBorderGate>();
+        }
+        foreach (var g in borderGates)
+        {
+            if (g != null) g.CheckUnlock(currentDay);
+        }
+    }
+
+    public void OnZombieChainBurned()
+    {
+        if (waitingForChainBurn && currentDay == 1)
+        {
+            waitingForChainBurn = false;
+            OnDayCompleted();
         }
     }
 
@@ -225,19 +272,33 @@ public class DaySurvivalManager : MonoBehaviour
 
         if (playerTransform != null)
         {
-            if (playerCharacterController != null)
-            {
-                playerCharacterController.enabled = false;
-            }
-
+            if (playerCharacterController != null) playerCharacterController.enabled = false;
             playerTransform.position = targetPos;
             playerTransform.rotation = Quaternion.Euler(0f, targetRotY, 0f);
-
-            if (playerCharacterController != null)
-            {
-                playerCharacterController.enabled = true;
-            }
+            if (playerCharacterController != null) playerCharacterController.enabled = true;
         }
+    }
+
+    public void ShowMorningWarning(int day)
+    {
+        if (morningSirenClip != null && radioAudioSource != null)
+        {
+            radioAudioSource.PlayOneShot(morningSirenClip, 0.7f);
+        }
+
+        if (warningBanner == null) return;
+        int idx = Mathf.Clamp(day - 1, 0, checkpoints.Length - 1);
+        if (warningCoroutine != null) StopCoroutine(warningCoroutine);
+        warningCoroutine = StartCoroutine(ShowWarningRoutine(checkpoints[idx].morningWarningTitle, checkpoints[idx].morningWarningDetail));
+    }
+
+    IEnumerator ShowWarningRoutine(string title, string detail)
+    {
+        warningBanner.SetActive(true);
+        if (warningTitleText != null) warningTitleText.text = title;
+        if (warningSubtitleText != null) warningSubtitleText.text = detail;
+        yield return new WaitForSeconds(6.5f);
+        warningBanner.SetActive(false);
     }
 
     public void SpawnNightWave(int day)
@@ -247,28 +308,56 @@ public class DaySurvivalManager : MonoBehaviour
         if (zombiePrefabs == null || zombiePrefabs.Length == 0) return;
 
         int count = baseWaveZombies + (day - 1) * waveZombiesPerDay;
-        int idx = Mathf.Clamp(day - 1, 0, checkpoints.Length - 1);
-        Vector3 center = checkpoints[idx].spawnPosition;
+        Vector3 center = playerTransform != null ? playerTransform.position : checkpoints[day - 1].spawnPosition;
 
         for (int i = 0; i < count; i++)
         {
-            SpawnSingleWaveZombie(center);
+            SpawnSingleWaveZombie(center, day);
         }
     }
 
-    private void SpawnSingleWaveZombie(Vector3 center)
+    private void SpawnSingleWaveZombie(Vector3 center, int day)
     {
         if (zombiePrefabs == null || zombiePrefabs.Length == 0) return;
+
         Vector2 circle = Random.insideUnitCircle.normalized * Random.Range(waveSpawnRadiusMin, waveSpawnRadiusMax);
         Vector3 targetPos = center + new Vector3(circle.x, 0f, circle.y);
 
-        if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 15f, NavMesh.AllAreas))
+        if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 18f, NavMesh.AllAreas))
         {
             GameObject prefab = zombiePrefabs[Random.Range(0, zombiePrefabs.Length)];
             if (prefab != null)
             {
-                GameObject z = Instantiate(prefab, hit.position + Vector3.up * 0.1f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                activeWaveZombies.Add(z);
+                GameObject zObj = Instantiate(prefab, hit.position + Vector3.up * 0.1f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                Zombie zComp = zObj.GetComponent<Zombie>();
+                if (zComp != null)
+                {
+                    float roll = Random.value;
+                    if (day == 1)
+                    {
+                        zComp.variant = Zombie.ZombieVariant.Walker;
+                    }
+                    else if (day == 2)
+                    {
+                        zComp.variant = roll < 0.60f ? Zombie.ZombieVariant.FastRunner : Zombie.ZombieVariant.Walker;
+                    }
+                    else if (day == 3)
+                    {
+                        if (roll < 0.35f) zComp.variant = Zombie.ZombieVariant.BlastZombie;
+                        else if (roll < 0.70f) zComp.variant = Zombie.ZombieVariant.FastRunner;
+                        else zComp.variant = Zombie.ZombieVariant.Walker;
+                    }
+                    else
+                    {
+                        if (roll < 0.25f) zComp.variant = Zombie.ZombieVariant.BlastZombie;
+                        else if (roll < 0.55f) zComp.variant = Zombie.ZombieVariant.FastRunner;
+                        else if (roll < 0.75f) zComp.variant = Zombie.ZombieVariant.Brute;
+                        else zComp.variant = Zombie.ZombieVariant.Walker;
+                    }
+                    zComp.ApplyVariantStats();
+                }
+
+                activeWaveZombies.Add(zObj);
                 SaveScript.zombiesInGameAmt++;
             }
         }
@@ -288,7 +377,19 @@ public class DaySurvivalManager : MonoBehaviour
 
     public void OnDayCompleted()
     {
+        // On Day 1, player must burn the Zombie Chain to break past Sector 1 border
+        if (currentDay == 1 && !SaveScript.chainBurned)
+        {
+            waitingForChainBurn = true;
+            PlayRadioCaption("[RECRUIT]", "Dawn is here, but that infected zombie chain is still blocking the gate! I need to burn it with a Molotov [M]!", null);
+            UpdateHUD();
+            return;
+        }
+
         ClearWaveZombies();
+        SaveScript.daysSurvived = Mathf.Max(SaveScript.daysSurvived, currentDay);
+        SaveScript.AddScore(500 * currentDay, "Day " + currentDay + " Survived");
+        SaveScript.SaveHighScores();
 
         if (MissionManager.Instance != null && currentDay == 1)
         {
@@ -301,9 +402,8 @@ public class DaySurvivalManager : MonoBehaviour
         }
         else
         {
-            // Reached end of day 10 without getting to boat
             isDayActive = false;
-            PlayRadioCaption("[HQ COMMAND RADIO]", "We can't hold the dock much longer! Get to the extraction boat NOW!", null);
+            PlayRadioCaption("[CAPTAIN]", "All four waves cleared! Get to the Northern Lake Extraction Boat right now!", null);
         }
     }
 
@@ -317,27 +417,38 @@ public class DaySurvivalManager : MonoBehaviour
             dayTransitionBanner.SetActive(true);
             if (transitionDayText != null)
             {
-                transitionDayText.text = "DAY " + currentDay + " SURVIVED\nDAWN HAS ARRIVED";
+                transitionDayText.text = string.Format("DAY {0} SURVIVED\nSECTOR BORDER UNLOCKED — ADVANCE NORTH", currentDay);
             }
         }
 
-        yield return new WaitForSeconds(4f);
+        yield return new WaitForSeconds(3.8f);
 
         if (dayTransitionBanner != null)
         {
             dayTransitionBanner.SetActive(false);
         }
 
-        SpawnPlayerAtDay(nextDay);
+        // Player keeps moving forward naturally through unlocked sector gate (no forced warp out of their location)
         StartDay(nextDay);
     }
 
     public void TriggerExtractionWin()
     {
+        if (gameWon) return;
         gameWon = true;
         isDayActive = false;
         ClearWaveZombies();
-        PlayRadioCaption("[RESCUE TEAM]", "Survivor on board! Extraction successful! We are heading home!", null);
+
+        SaveScript.daysSurvived = MaxDays;
+        SaveScript.AddScore(2000, "Extraction Complete");
+        SaveScript.SaveHighScores();
+
+        if (MissionManager.Instance != null)
+        {
+            MissionManager.Instance.CompleteMission(2);
+        }
+
+        PlayRadioCaption("[CAPTAIN]", "You did it, son. Four days in hell and you're still standing. Welcome to the real war.", victoryClip);
 
         if (youWonScreen != null)
         {
@@ -347,27 +458,7 @@ public class DaySurvivalManager : MonoBehaviour
 
     public void PlayRadioCaption(string speaker, string text, AudioClip voice)
     {
-        if (!captionsEnabled) return;
-
-        if (captionCoroutine != null)
-        {
-            StopCoroutine(captionCoroutine);
-        }
-
-        captionCoroutine = StartCoroutine(ShowCaptionRoutine(speaker, text, voice));
-    }
-
-    IEnumerator ShowCaptionRoutine(string speaker, string text, AudioClip voice)
-    {
-        if (captionPanel != null)
-        {
-            captionPanel.SetActive(true);
-        }
-
-        if (speakerText != null)
-        {
-            speakerText.text = speaker;
-        }
+        if (!captionsEnabled && voice == null) return;
 
         if (voice != null && radioAudioSource != null)
         {
@@ -375,6 +466,17 @@ public class DaySurvivalManager : MonoBehaviour
             radioAudioSource.clip = voice;
             radioAudioSource.Play();
         }
+
+        if (!captionsEnabled) return;
+
+        if (captionCoroutine != null) StopCoroutine(captionCoroutine);
+        captionCoroutine = StartCoroutine(ShowCaptionRoutine(speaker, text, voice));
+    }
+
+    IEnumerator ShowCaptionRoutine(string speaker, string text, AudioClip voice)
+    {
+        if (captionPanel != null) captionPanel.SetActive(true);
+        if (speakerText != null) speakerText.text = speaker;
 
         if (captionBodyText != null)
         {
@@ -392,11 +494,7 @@ public class DaySurvivalManager : MonoBehaviour
         float displayTime = voice != null ? Mathf.Max(voice.length + 1f, captionDuration) : captionDuration;
         yield return new WaitForSeconds(displayTime);
 
-        if (captionPanel != null)
-        {
-            captionPanel.SetActive(false);
-        }
-
+        if (captionPanel != null) captionPanel.SetActive(false);
         captionCoroutine = null;
     }
 
@@ -404,20 +502,24 @@ public class DaySurvivalManager : MonoBehaviour
     {
         if (dayText != null)
         {
-            dayText.text = "DAY " + currentDay + " / " + MaxDays;
+            dayText.text = string.Format("DAY {0} / {1}", currentDay, MaxDays);
         }
 
         if (timerText != null)
         {
-            if (currentDay == MaxDays)
+            if (waitingForChainBurn)
             {
-                timerText.text = "OBJECTIVE: REACH BOAT";
+                timerText.text = "BURN ZOMBIE CHAIN TO PASS";
+            }
+            else if (currentDay >= MaxDays && !isDayActive)
+            {
+                timerText.text = "REACH EXTRACTION BOAT";
             }
             else
             {
                 int minutes = Mathf.FloorToInt(timer / 60f);
                 int seconds = Mathf.FloorToInt(timer % 60f);
-                timerText.text = string.Format("UNTIL DAWN: {0:00}:{1:00}", minutes, seconds);
+                timerText.text = string.Format("NEXT BORDER: {0:00}:{1:00}", minutes, seconds);
             }
         }
     }
@@ -426,72 +528,38 @@ public class DaySurvivalManager : MonoBehaviour
     {
         checkpoints[0] = new DayCheckpoint {
             checkpointName = "Starting Bridge Shelter",
+            morningWarningTitle = "DAY 1 — MORNING WARNING: CONTAINMENT BREACH",
+            morningWarningDetail = "Walkers sighted ahead. No guns in Sector 1 — visit Police Armory & The Rusty Club for Molotov supplies!",
             spawnPosition = new Vector3(455.05f, 28.50f, 148.00f),
             spawnRotationY = 0f,
-            radioTransmission = "You can't fight all of them! You need some weapons. Check nearby houses, you may find something in this infected area. Earlier these were homes of police officers, but the zombies destroyed all of it."
+            radioTransmission = "Go, son. Prove yourself. Survive these four days in the quarantine zone, and you'll be ready to walk into the real war."
         };
 
         checkpoints[1] = new DayCheckpoint {
-            checkpointName = "South-East Forest Cabin",
-            spawnPosition = new Vector3(558.00f, 19.10f, 276.00f),
+            checkpointName = "Valley Police Outpost",
+            morningWarningTitle = "DAY 2 — WARNING: FAST RUNNERS DETECTED",
+            morningWarningDetail = "Fast-moving infected are sprinting through the valley! Use hiding lockers and burn the Factory House.",
+            spawnPosition = new Vector3(480.00f, 19.50f, 260.00f),
             spawnRotationY = 0f,
-            radioTransmission = "Day 2. Heavy infected swarms detected in the valley. Barricade doors behind you and stay low until dawn!"
+            radioTransmission = "Day two morning warning! Fast runners are swarming the valley—they move faster than you. Use hiding lockers, grab supplies, and burn down the infected Factory House."
         };
 
         checkpoints[2] = new DayCheckpoint {
-            checkpointName = "Mid-South Outpost Cabin",
-            spawnPosition = new Vector3(500.00f, 22.10f, 363.00f),
+            checkpointName = "Central Armory & Clinic",
+            morningWarningTitle = "DAY 3 — WARNING: VOLATILE BLAST ZOMBIES",
+            morningWarningDetail = "Explosive Bio-Bombers incoming! Keep your distance and use firearms to detonate them safely.",
+            spawnPosition = new Vector3(465.00f, 21.60f, 440.00f),
             spawnRotationY = 0f,
-            radioTransmission = "Day 3. Keep pushing forward! Look for food, water, and ammo caches inside abandoned houses."
+            radioTransmission = "Day three warning! Volatile blast zombies are moving in—those things explode on contact. Keep your distance, use guns from the armory, and don't let them close in."
         };
 
         checkpoints[3] = new DayCheckpoint {
-            checkpointName = "South-West Brickhouse",
-            spawnPosition = new Vector3(453.00f, 20.10f, 434.00f),
-            spawnRotationY = 90f,
-            radioTransmission = "Day 4. Severe storms delayed helicopter extraction. We've routed an armed evacuation boat to the northern lake!"
-        };
-
-        checkpoints[4] = new DayCheckpoint {
-            checkpointName = "West Lakeside Cabin 1",
-            spawnPosition = new Vector3(418.00f, 18.60f, 478.00f),
-            spawnRotationY = 90f,
-            radioTransmission = "Day 5. Halfway mark, survivor! Night temperatures are dropping. Use light sparingly to avoid alerting zombies."
-        };
-
-        checkpoints[5] = new DayCheckpoint {
-            checkpointName = "West Lakeside Cabin 2",
-            spawnPosition = new Vector3(406.40f, 18.60f, 532.00f),
-            spawnRotationY = 45f,
-            radioTransmission = "Day 6. Satellite shows infected gathering near open water. Stay inside fortified buildings after dark!"
-        };
-
-        checkpoints[6] = new DayCheckpoint {
-            checkpointName = "Central Villa West Wing",
-            spawnPosition = new Vector3(484.00f, 21.60f, 508.00f),
-            spawnRotationY = 0f,
-            radioTransmission = "Day 7. Rescue vessel has entered the outer river channels. Keep moving north towards the lake pier!"
-        };
-
-        checkpoints[7] = new DayCheckpoint {
-            checkpointName = "Riverfront Villa",
-            spawnPosition = new Vector3(555.00f, 18.60f, 455.00f),
-            spawnRotationY = 270f,
-            radioTransmission = "Day 8. Only two days left until extraction! We are tracking your beacon—hang on!"
-        };
-
-        checkpoints[8] = new DayCheckpoint {
-            checkpointName = "North-West Hilltop Villa",
-            spawnPosition = new Vector3(392.00f, 25.60f, 685.00f),
-            spawnRotationY = 90f,
-            radioTransmission = "Day 9. Evacuation boat ETA is tomorrow morning at 06:00! Reach the lake extraction perimeter now!"
-        };
-
-        checkpoints[9] = new DayCheckpoint {
-            checkpointName = "Lake Pier Extraction Dock",
-            spawnPosition = new Vector3(628.00f, 18.30f, 710.00f),
-            spawnRotationY = 45f,
-            radioTransmission = "Day 10. WE HAVE ARRIVED AT THE DOCKS! GET TO THE EXTRACTION BOAT NOW! MOVE!"
+            checkpointName = "Northern Extraction Pier",
+            morningWarningTitle = "DAY 4 — FINAL HORDE WARNING",
+            morningWarningDetail = "All infected variants converging! Survive the final push and board the Lake Extraction Boat!",
+            spawnPosition = new Vector3(520.00f, 18.80f, 595.00f),
+            spawnRotationY = 25f,
+            radioTransmission = "Final day, son! All variants are converging—sprinters, bombers, heavy brutes. Survive this wave and make it to the Extraction Dock!"
         };
     }
 }

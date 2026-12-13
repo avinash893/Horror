@@ -23,12 +23,10 @@ public class InfectionVisualEffect : MonoBehaviour
     private LensDistortion lensDistortion;
     private Vignette vignette;
 
-    // Baseline clear-vision settings
     private const float ClearFocusDistance = 10f;
     private const float ClearAperture = 16f;
     private const float ClearFocalLength = 50f;
 
-    // Current animated values
     private float currentFocusDistance = ClearFocusDistance;
     private float currentAperture = ClearAperture;
     private float currentFocalLength = ClearFocalLength;
@@ -58,10 +56,18 @@ public class InfectionVisualEffect : MonoBehaviour
             postProcessVolume.profile.TryGetSettings(out lensDistortion);
             postProcessVolume.profile.TryGetSettings(out vignette);
 
-            // Ensure baseline settings
-            if (dof != null) dof.enabled.value = true;
-            if (chromaticAberration != null) chromaticAberration.enabled.value = true;
-            if (lensDistortion != null) lensDistortion.enabled.value = true;
+            // Start completely crisp and sharp while healthy (<= 90% infection)
+            if (dof != null) dof.enabled.value = false;
+            if (chromaticAberration != null)
+            {
+                chromaticAberration.enabled.value = true;
+                chromaticAberration.intensity.value = 0f;
+            }
+            if (lensDistortion != null)
+            {
+                lensDistortion.enabled.value = true;
+                lensDistortion.intensity.value = 0f;
+            }
         }
     }
 
@@ -71,42 +77,37 @@ public class InfectionVisualEffect : MonoBehaviour
 
         float infection = Mathf.Clamp(SaveScript.infection, 0f, 100f);
 
-        // Calculate target optical blur & disorientation based on infection
-        float targetFocusDistance = ClearFocusDistance;
-        float targetAperture = ClearAperture;
-        float targetFocalLength = ClearFocalLength;
-        float targetCA = 0f;
-        float targetVignette = 0.25f;
-        float targetDistortion = 0f;
-
-        if (infection > blurStartThreshold)
+        if (infection <= blurStartThreshold)
         {
-            // Normalized infection from threshold to 100%
-            float t = (infection - blurStartThreshold) / (100f - blurStartThreshold);
-            t = Mathf.Clamp01(t);
+            // Keep vision razor-sharp until infection passes 90%
+            if (dof != null && dof.enabled.value) dof.enabled.value = false;
+            if (chromaticAberration != null) chromaticAberration.intensity.value = Mathf.Lerp(chromaticAberration.intensity.value, 0f, Time.deltaTime * smoothSpeed);
+            if (lensDistortion != null) lensDistortion.intensity.value = Mathf.Lerp(lensDistortion.intensity.value, 0f, Time.deltaTime * smoothSpeed);
+            if (vignette != null) vignette.intensity.value = Mathf.Lerp(vignette.intensity.value, 0.22f, Time.deltaTime * smoothSpeed);
 
-            // Progressive optical defocus blur:
-            // High infection closes the focal plane to inches in front of eyes
-            targetFocusDistance = Mathf.Lerp(6f, 0.22f, Mathf.Pow(t, 1.4f));
-            targetAperture = Mathf.Lerp(8f, 1.4f, t);
-            targetFocalLength = Mathf.Lerp(60f, 140f, t);
-
-            // Toxic chromatic separation (double-vision / optic neuropathy)
-            targetCA = Mathf.Lerp(0.08f, 0.75f, t);
-
-            // Sickly tunnel-vision vignette
-            targetVignette = Mathf.Lerp(0.28f, 0.58f, t);
-
-            // Feverish breathing / disorientation distortion at high levels
-            if (infection > severeBlurThreshold)
-            {
-                float feverSeverity = (infection - severeBlurThreshold) / (100f - severeBlurThreshold);
-                float pulse = Mathf.Sin(Time.time * 2.2f) * (6f * feverSeverity);
-                targetDistortion = -pulse;
-            }
+            currentFocusDistance = ClearFocusDistance;
+            currentAperture = ClearAperture;
+            currentFocalLength = ClearFocalLength;
+            currentCA = 0f;
+            return;
         }
 
-        // Smoothly interpolate post-processing values to prevent jarring pops
+        if (dof != null && !dof.enabled.value) dof.enabled.value = true;
+
+        float t = Mathf.Clamp01((infection - blurStartThreshold) / Mathf.Max(1f, 100f - blurStartThreshold));
+        float targetFocusDistance = Mathf.Lerp(6f, 0.25f, Mathf.Pow(t, 1.3f));
+        float targetAperture = Mathf.Lerp(8f, 1.6f, t);
+        float targetFocalLength = Mathf.Lerp(55f, 130f, t);
+        float targetCA = Mathf.Lerp(0.08f, 0.65f, t);
+        float targetVignette = Mathf.Lerp(0.28f, 0.56f, t);
+        float targetDistortion = 0f;
+
+        if (infection > severeBlurThreshold)
+        {
+            float feverSeverity = (infection - severeBlurThreshold) / Mathf.Max(1f, 100f - severeBlurThreshold);
+            targetDistortion = -Mathf.Sin(Time.time * 2.2f) * (6f * feverSeverity);
+        }
+
         float dt = Time.deltaTime * smoothSpeed;
         currentFocusDistance = Mathf.Lerp(currentFocusDistance, targetFocusDistance, dt);
         currentAperture = Mathf.Lerp(currentAperture, targetAperture, dt);
@@ -114,27 +115,14 @@ public class InfectionVisualEffect : MonoBehaviour
         currentCA = Mathf.Lerp(currentCA, targetCA, dt);
         currentVignette = Mathf.Lerp(currentVignette, targetVignette, dt);
 
-        // Apply to post-processing components
         if (dof != null)
         {
             dof.focusDistance.value = currentFocusDistance;
             dof.aperture.value = currentAperture;
             dof.focalLength.value = currentFocalLength;
         }
-
-        if (chromaticAberration != null)
-        {
-            chromaticAberration.intensity.value = currentCA;
-        }
-
-        if (vignette != null)
-        {
-            vignette.intensity.value = currentVignette;
-        }
-
-        if (lensDistortion != null)
-        {
-            lensDistortion.intensity.value = Mathf.Lerp(lensDistortion.intensity.value, targetDistortion, dt);
-        }
+        if (chromaticAberration != null) chromaticAberration.intensity.value = currentCA;
+        if (vignette != null) vignette.intensity.value = currentVignette;
+        if (lensDistortion != null) lensDistortion.intensity.value = Mathf.Lerp(lensDistortion.intensity.value, targetDistortion, dt);
     }
 }

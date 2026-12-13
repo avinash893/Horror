@@ -4,59 +4,88 @@ using UnityEngine;
 
 public class BottleSmash : MonoBehaviour
 {
-    // Start is called before the first frame update
     private AudioSource audioplayer;
-    private bool playSound = false;
+    private bool hasImpacted = false;
     private Rigidbody rb;
     public GameObject bottleParent;
 
-    public bool flames=false;
+    public bool flames = false;
     public GameObject explosion;
-    public float destroyTime=3f;
-    
+    public float destroyTime = 3f;
+    public float fireRadius = 6.5f;
+
     void Start()
     {
         audioplayer = GetComponent<AudioSource>();
-        rb=GetComponent<Rigidbody>();
-        Destroy(bottleParent,20);
-       
-        
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-
-        
+        rb = GetComponent<Rigidbody>();
+        if (bottleParent != null) Destroy(bottleParent, 20f);
     }
 
     private void OnCollisionEnter(Collision collision)
     {
-        Debug.Log("Bottle collided with object: " + collision.gameObject.name);
+        if (hasImpacted) return;
+        if (collision.gameObject.CompareTag("Player")) return;
 
-        // Check for all contact points and log details about each one
-        foreach (ContactPoint contact in collision.contacts)
+        hasImpacted = true;
+
+        if (audioplayer != null && audioplayer.clip != null) audioplayer.Play();
+        if (rb != null) rb.isKinematic = true;
+
+        SaveScript.bottlePos = transform.position;
+
+        if (flames)
         {
-            Debug.Log("Contact point with: " + contact.otherCollider.name +
-                      " at position: " + contact.point);
+            if (explosion != null)
+            {
+                Instantiate(explosion, transform.position, Quaternion.identity);
+            }
+            IgniteNearbyTargets(transform.position);
         }
 
-
-        if (playSound == false) {
-            playSound = true;
-        
-        audioplayer.Play();
-        rb.isKinematic=true;
-            SaveScript.bottlePos = this.transform.position;
-        Destroy(bottleParent,destroyTime);
-        }
-        if (flames == true)
+        if (bottleParent != null)
         {
-            Instantiate(explosion,this.transform.position,this.transform.rotation);
+            Destroy(bottleParent, destroyTime);
+        }
+        else
+        {
+            Destroy(gameObject, destroyTime);
+        }
+    }
+
+    void IgniteNearbyTargets(Vector3 center)
+    {
+        // 1. Burn all zombies inside radius
+        Collider[] hits = Physics.OverlapSphere(center, fireRadius);
+        foreach (var hit in hits)
+        {
+            var zd = hit.GetComponentInParent<ZombieDamages>();
+            if (zd != null) zd.FlameDeath();
+
+            var gd = hit.GetComponent<GunDamage>();
+            if (gd != null)
+            {
+                if (gd.flamesObj != null) gd.flamesObj.SetActive(true);
+            }
         }
 
+        // 2. Check all ZombieChainBlockade objectives cleanly by distance
+        var blockades = FindObjectsOfType<ZombieChainBlockade>();
+        foreach (var blk in blockades)
+        {
+            if (blk != null && Vector3.Distance(center, blk.transform.position) <= fireRadius + 3f)
+            {
+                blk.OnMolotovHit(center);
+            }
+        }
 
-
-
+        // 3. Check all BurnableObjective targets (e.g. Factory House)
+        var burnables = FindObjectsOfType<BurnableObjective>();
+        foreach (var b in burnables)
+        {
+            if (b != null && Vector3.Distance(center, b.transform.position) <= fireRadius + 4f)
+            {
+                b.OnMolotovHit(center);
+            }
+        }
     }
 }

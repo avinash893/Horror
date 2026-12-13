@@ -1,13 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 
-
 public class ItemsInventory : MonoBehaviour
 {
-
     public Sprite[] iconOverview;
     public Image bigIcon;
     public string[] titles;
@@ -23,231 +20,188 @@ public class ItemsInventory : MonoBehaviour
     public GameObject combinePanel;
     public Text amtsText;
 
-   private int updateHealth;
+    private int updateHealth;
     private int updateStamina;
     private int updateInfection;
-
 
     private bool addhealth = false;
     private bool addStamina = false;
     private bool reduceInfection = false;
 
-
     public GameObject flashlightPannel, nightvisionPannel;
     private bool flRefill = false;
     private bool nvRefill = false;
 
-
-
-
-    // Start is called before the first frame update
     void Start()
     {
-   
-        bigIcon.sprite = iconOverview[0];
-        title.text = titles[0];
-        discription.text = discriptions[0];
+        if (iconOverview != null && iconOverview.Length > 0 && bigIcon != null)
+            bigIcon.sprite = iconOverview[0];
+        if (titles != null && titles.Length > 0 && title != null)
+            title.text = titles[0];
+        if (discriptions != null && discriptions.Length > 0 && discription != null)
+            discription.text = discriptions[0];
+
         audioPlayer = GetComponent<AudioSource>();
-        useButton.SetActive(false);
-        combinePanel.SetActive(false);
+        if (useButton != null) useButton.SetActive(false);
+        if (combinePanel != null) combinePanel.SetActive(false);
     }
+
     private void OnEnable()
     {
-
-
-        for (int i = 0; i < ItemButtons.Length; i++)
+        if (ItemButtons != null)
         {
-            if (SaveScript.itemsPickedUp[i] == false)
-                {
-                    ItemButtons[i].image.color = new Color(1, 1, 1, 0.05f);
-                    ItemButtons[i].image.raycastTarget = false;
-                }
-
-                if (SaveScript.itemsPickedUp[i] == true)
-                {
-                    ItemButtons[i].image.color = new Color(1, 1, 1, 1);
-                    ItemButtons[i].image.raycastTarget = true;
-                }
-
-
-          
+            for (int i = 0; i < ItemButtons.Length; i++)
+            {
+                if (ItemButtons[i] == null) continue;
+                bool owned = i < SaveScript.itemsPickedUp.Length && SaveScript.itemsPickedUp[i];
+                ItemButtons[i].image.color = owned ? Color.white : new Color(1, 1, 1, 0.08f);
+                ItemButtons[i].image.raycastTarget = owned;
             }
-        if (SaveScript.itemAmount[choosenItemNo] <= 0)
+        }
+
+        if (choosenItemNo < 0 || choosenItemNo >= SaveScript.itemAmount.Length || SaveScript.itemAmount[choosenItemNo] <= 0)
         {
             ChooseItem(0);
         }
-        ChooseItem(choosenItemNo);
-
+        else
+        {
+            ChooseItem(choosenItemNo);
+        }
     }
 
-    
-
-    public void fillFlBattery() {
+    public void fillFlBattery()
+    {
         flRefill = true;
     }
-
 
     public void fillNvBattery()
     {
         nvRefill = true;
     }
+
     public void ChooseItem(int ItemNo)
     {
-       
-        bigIcon.sprite = iconOverview[ItemNo];
-        title.text = titles[ItemNo];
-        discription.text = discriptions[ItemNo];
-        if (audioPlayer != null)
+        if (ItemNo < 0 || ItemNo >= SaveScript.itemAmount.Length) return;
+
+        if (iconOverview != null && ItemNo < iconOverview.Length && bigIcon != null)
+            bigIcon.sprite = iconOverview[ItemNo];
+        if (titles != null && ItemNo < titles.Length && title != null)
+            title.text = titles[ItemNo];
+        if (discriptions != null && ItemNo < discriptions.Length && discription != null)
+            discription.text = discriptions[ItemNo];
+
+        if (audioPlayer != null && click != null)
         {
             audioPlayer.clip = click;
             audioPlayer.Play();
         }
+
         choosenItemNo = ItemNo;
-        Debug.Log(ItemNo);
-        amtsText.text = "amts" + SaveScript.itemAmount[ItemNo];
+        if (amtsText != null) amtsText.text = "QTY: " + SaveScript.itemAmount[ItemNo];
 
         if (ItemNo < 2)
         {
-            useButton.SetActive(false);
-            combinePanel.SetActive(false);
+            if (useButton != null) useButton.SetActive(false);
+            if (combinePanel != null) combinePanel.SetActive(false);
         }
-
-        else{
-            useButton.SetActive(true);  
-            
-        }
-
-        if (ItemNo != 8) {
-            flRefill = false;
-        }
-        if (ItemNo != 9)
+        else
         {
-            nvRefill = false;
+            if (useButton != null) useButton.SetActive(SaveScript.itemAmount[ItemNo] > 0);
         }
+
+        if (ItemNo != 8) flRefill = false;
+        if (ItemNo != 9) nvRefill = false;
     }
+
     public void AssignItem()
     {
         SaveScript.Itemid = choosenItemNo;
-        audioPlayer.clip = select;
-        audioPlayer.Play();
+        if (audioPlayer != null && select != null)
+        {
+            audioPlayer.clip = select;
+            audioPlayer.Play();
+        }
 
-        //keys dont disapear
-
+        // Keys remain in inventory
         if (choosenItemNo != 10 && choosenItemNo != 11)
         {
-
-
-
             if (SaveScript.itemAmount[choosenItemNo] > 0)
-            { SaveScript.itemAmount[choosenItemNo]--; }
+            {
+                SaveScript.itemAmount[choosenItemNo]--;
+            }
             ChooseItem(choosenItemNo);
-
-
 
             if (SaveScript.itemAmount[choosenItemNo] == 0)
             {
                 SaveScript.itemsPickedUp[choosenItemNo] = false;
-                useButton.SetActive(false);
+                if (useButton != null) useButton.SetActive(false);
             }
         }
 
-
-        if (addhealth == true)
+        if (addhealth)
         {
-            addhealth=false;
-            if (SaveScript.health < 100)
-            {
-                SaveScript.health += updateHealth;
-                SaveScript.health=Mathf.Clamp(SaveScript.health, 0, 100); 
-            }
-
+            addhealth = false;
+            SaveScript.health = Mathf.Clamp(SaveScript.health + updateHealth, 0, 100);
         }
 
-
-
-        if (addStamina == true) {
-            addStamina=false;
-            if (SaveScript.stamina < 100)
-            {
-                SaveScript.stamina += updateStamina;
-                SaveScript.stamina=Mathf.Clamp(SaveScript.stamina, 0, 100);
-            }
+        if (addStamina)
+        {
+            addStamina = false;
+            FirstPersonController.FpsStamina = Mathf.Clamp(FirstPersonController.FpsStamina + updateStamina, 0f, 100f);
+            SaveScript.stamina = FirstPersonController.FpsStamina;
         }
 
-
-
-
-
-        if (reduceInfection == true)
+        if (reduceInfection)
         {
             reduceInfection = false;
-            if (SaveScript.infection > 0.0f)
-            {
-                SaveScript.infection -= updateInfection;
-                SaveScript.infection = Mathf.Clamp(SaveScript.infection, 0, 100);
-            }
+            SaveScript.infection = Mathf.Clamp(SaveScript.infection - updateInfection, 0f, 100f);
         }
 
-
-        if (flRefill == true)
+        if (flRefill && flashlightPannel != null)
         {
             flRefill = false;
-            flashlightPannel.GetComponent<FlScript>().batteryPower = 1.0f;
+            var fl = flashlightPannel.GetComponent<FlScript>();
+            if (fl != null) fl.batteryPower = 1.0f;
         }
-
-        else if (nvRefill == true)
+        else if (nvRefill && nightvisionPannel != null)
         {
             nvRefill = false;
-        nightvisionPannel.GetComponent<NightVision>().batteryPower = 1.0f;
+            var nv = nightvisionPannel.GetComponent<NightVision>();
+            if (nv != null) nv.batteryPower = 1.0f;
         }
 
-        if (choosenItemNo == 10) // Key for Door 1
-        {
-            UnlockDoor(1); 
-        }
-        else if (choosenItemNo == 11) // Key for Door 2
-        {
-            UnlockDoor(2);
-        }
-
+        if (choosenItemNo == 10) UnlockDoor(1);
+        else if (choosenItemNo == 11) UnlockDoor(2);
     }
-
-   
 
     public void AddStamina(int staminaUpdate)
     {
-        updateStamina=staminaUpdate;
+        updateStamina = staminaUpdate;
         addStamina = true;
     }
+
     public void AddHealth(int healthUpdate)
     {
-        updateHealth=healthUpdate;
+        updateHealth = healthUpdate;
         addhealth = true;
     }
+
     public void ReduceIfection(int infectionUpdate)
     {
-        updateInfection=infectionUpdate;
+        updateInfection = infectionUpdate;
         reduceInfection = true;
     }
-
-
-
-
-
-    //door n key fun
 
     private void UnlockDoor(int doorType)
     {
         if (SaveScript.doorObj != null)
         {
             DoorType doorComponent = SaveScript.doorObj.GetComponent<DoorType>();
-
-            if ((int)doorComponent.chooseDoor == doorType && doorComponent.locked)
+            if (doorComponent != null && (int)doorComponent.chooseDoor == doorType && doorComponent.locked)
             {
                 doorComponent.locked = false;
                 Debug.Log("Door unlocked!");
             }
         }
     }
-
-    }
+}

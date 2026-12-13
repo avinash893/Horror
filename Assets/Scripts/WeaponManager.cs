@@ -141,6 +141,10 @@ public class WeaponManager : MonoBehaviour
                     TriggerMuzzleFlash();
                     StartCoroutine(ClearGunUsedFlag());
                 }
+                else if (SaveScript.Weaponid < 4)
+                {
+                    StartCoroutine(PerformMeleeStrike(SaveScript.Weaponid));
+                }
                 else if (SaveScript.Weaponid == 7)
                 {
                     StartCoroutine(FallbackBottleThrow(false));
@@ -201,16 +205,23 @@ public class WeaponManager : MonoBehaviour
             }
         }
 
-        // Reload Pistol / Shotgun
+        // Reload Pistol (max 12) / Shotgun (max 6)
         if (SaveScript.Weaponid == 4 || SaveScript.Weaponid == 5)
         {
             if (Input.GetKeyDown(KeyCode.R))
             {
                 int ammoIdx = SaveScript.Weaponid - 4;
+                int maxMag = SaveScript.Weaponid == 4 ? 12 : 6;
+                int curMag = SaveScript.currAmmo[SaveScript.Weaponid];
+
+                if (curMag >= maxMag) return;
+
                 if (ammoIdx >= 0 && ammoIdx < SaveScript.ammoAmount.Length && SaveScript.ammoAmount[ammoIdx] > 0)
                 {
-                    SaveScript.currAmmo[SaveScript.Weaponid] += SaveScript.ammoAmount[ammoIdx];
-                    SaveScript.ammoAmount[ammoIdx] = 0;
+                    int needed = maxMag - curMag;
+                    int load = Mathf.Min(needed, SaveScript.ammoAmount[ammoIdx]);
+                    SaveScript.currAmmo[SaveScript.Weaponid] += load;
+                    SaveScript.ammoAmount[ammoIdx] -= load;
 
                     if (anim != null) anim.SetTrigger("Reload");
                     if (audioPlayer != null && reloadsounds != null && ammoIdx < reloadsounds.Length && reloadsounds[ammoIdx] != null)
@@ -218,7 +229,37 @@ public class WeaponManager : MonoBehaviour
                         audioPlayer.clip = reloadsounds[ammoIdx];
                         audioPlayer.Play();
                     }
+                    if (ScoreManager.Instance != null) ScoreManager.Instance.ShowToast("RELOADED");
                 }
+                else if (ScoreManager.Instance != null)
+                {
+                    ScoreManager.Instance.ShowToast("OUT OF RESERVE AMMO");
+                }
+            }
+        }
+    }
+
+    IEnumerator PerformMeleeStrike(int wid)
+    {
+        yield return new WaitForSeconds(0.14f);
+        Camera cam = Camera.main;
+        if (cam == null) yield break;
+
+        RaycastHit[] hits = Physics.SphereCastAll(cam.transform.position, 0.45f, cam.transform.forward, 2.65f);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        for (int i = 0; i < hits.Length; i++)
+        {
+            var hit = hits[i];
+            if (hit.transform == null || hit.transform.CompareTag("Player")) continue;
+            var zd = hit.transform.GetComponent<ZombieDamages>()
+                ?? hit.transform.GetComponentInParent<ZombieDamages>()
+                ?? hit.transform.GetComponentInChildren<ZombieDamages>();
+            if (zd != null)
+            {
+                int dmg = wid == 0 ? 40 : (wid == 1 ? 58 : (wid == 2 ? 68 : 95));
+                string kind = wid == 2 ? "baseballbat" : (wid == 3 ? "axe" : "knife");
+                zd.MeleeDamage(dmg, hit.point, kind);
+                break;
             }
         }
     }

@@ -140,57 +140,44 @@ public class FirstPersonController : MonoBehaviour
 
     void Update()
     {
-       
         if (SaveScript.isMenuActive == false)
         {
+            bool fieldLogOpen = MissionManager.Instance != null && MissionManager.Instance.isOverlayOpen;
 
-
-
-
-            if (Input.GetKeyDown(KeyCode.I))
-            {
-                if (InventorySwitchOn == false)
-                {
-                    InventorySwitchOn = true;
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
-                }
-                else
-                {
-
-                    InventorySwitchOn = false;
-                    Cursor.lockState = CursorLockMode.Locked;
-                    Cursor.visible = false;
-                }
-            }
             if (FpsStamina < 20)
             {
                 sprintSpeed = walkSpeed;
-
             }
             else
             {
                 sprintSpeed = RunSpeedAmt;
             }
 
-            if (InventorySwitchOn == false && canmove)
+            if (InventorySwitchOn == false && !fieldLogOpen && canmove)
             {
-                HandleMovementInput();
-                HandleMouseLook();
-                if (canJump) handleJump();
-                if (canCrouch) handleCrouch();
-                if (canHeadBob) handleHeadBob();
-                if (canInteract)
+                if (SaveScript.isHidden)
                 {
-                    handleInteractionCheck();
-                    handleInteractionInput();
+                    HandleMouseLook();
                 }
-                if (useFootSteps)
+                else
                 {
-                    handleFootSteps();
-                }
+                    HandleMovementInput();
+                    HandleMouseLook();
+                    if (canJump) handleJump();
+                    if (canCrouch) handleCrouch();
+                    if (canHeadBob) handleHeadBob();
+                    if (canInteract)
+                    {
+                        handleInteractionCheck();
+                        handleInteractionInput();
+                    }
+                    if (useFootSteps)
+                    {
+                        handleFootSteps();
+                    }
 
-                ApplyFinalMovement();
+                    ApplyFinalMovement();
+                }
             }
         }
     }

@@ -1,29 +1,30 @@
 using System.Collections;
-using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using UnityEngine;
 
 public class ZombbieAttack : MonoBehaviour
 {
-
-    private bool canDamage = false;
+    private bool canDamage = true;
+    private float nextAllowedAttackTime = 0f;
     private Collider col;
     private Animator bloodEffect;
-    public int damageAmount = 3;
+    public int damageAmount = 8;
     private AudioSource hitsound;
-    // Start is called before the first frame update
+
     void Start()
     {
-        col=GetComponent<Collider>();
+        col = GetComponent<Collider>();
         var bs = GameObject.Find("BloodScreen");
-        if (bs != null) bloodEffect = bs.GetComponent<Animator>();   
-        hitsound=GetComponent<AudioSource>();   
+        if (bs != null) bloodEffect = bs.GetComponent<Animator>();
+        hitsound = GetComponent<AudioSource>();
     }
 
-    // Update is called once per frame
     void Update()
     {
         if (col != null && col.enabled == false)
+        {
+            canDamage = true;
+        }
+        else if (Time.time >= nextAllowedAttackTime)
         {
             canDamage = true;
         }
@@ -31,27 +32,34 @@ public class ZombbieAttack : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player"))
+        TryApplyDamage(other);
+    }
+
+    private void OnTriggerStay(Collider other)
+    {
+        TryApplyDamage(other);
+    }
+
+    private void TryApplyDamage(Collider other)
+    {
+        if (!other.CompareTag("Player")) return;
+        if (SaveScript.isMenuActive || SaveScript.isHidden) return;
+        if (!canDamage || Time.time < nextAllowedAttackTime) return;
+
+        canDamage = false;
+        nextAllowedAttackTime = Time.time + 1.15f;
+
+        if (SaveScript.health > 0)
         {
-            if (canDamage)
-            {
-                canDamage = false;
-
-                if (SaveScript.health > 0)
-                {
-                    SaveScript.health -= damageAmount;
-                    SaveScript.health = Mathf.Max(0, SaveScript.health);
-                }
-             
-                if (SaveScript.infection < 100)
-                {
-                    SaveScript.infection += damageAmount;
-                    SaveScript.infection = Mathf.Min(100, SaveScript.infection);
-                }
-
-                if (bloodEffect != null) bloodEffect.SetTrigger("Blood");
-                if (hitsound != null) hitsound.Play();
-            }
+            SaveScript.health = Mathf.Max(0, SaveScript.health - damageAmount);
         }
+
+        if (SaveScript.infection < 100f)
+        {
+            SaveScript.infection = Mathf.Min(100f, SaveScript.infection + damageAmount);
+        }
+
+        if (bloodEffect != null) bloodEffect.SetTrigger("Blood");
+        if (hitsound != null && hitsound.clip != null) hitsound.Play();
     }
 }

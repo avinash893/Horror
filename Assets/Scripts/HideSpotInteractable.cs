@@ -2,8 +2,10 @@ using UnityEngine;
 
 public class HideSpotInteractable : MonoBehaviour
 {
+    public static HideSpotInteractable ActiveLocker;
+
     public Vector3 insideOffset = new Vector3(0f, 0.1f, 0.05f);
-    public Vector3 exitOffset = new Vector3(0f, 0.1f, -1.25f);
+    public Vector3 exitOffset = new Vector3(0f, 0.1f, -1.35f);
     private bool playerInside = false;
 
     public void ToggleHide(Transform playerRoot)
@@ -15,6 +17,7 @@ public class HideSpotInteractable : MonoBehaviour
         if (!playerInside)
         {
             playerInside = true;
+            ActiveLocker = this;
             SaveScript.isHidden = true;
             playerRoot.position = transform.TransformPoint(insideOffset);
             // Face outward through the locker louvers
@@ -23,6 +26,7 @@ public class HideSpotInteractable : MonoBehaviour
         else
         {
             playerInside = false;
+            if (ActiveLocker == this) ActiveLocker = null;
             SaveScript.isHidden = false;
             playerRoot.position = transform.TransformPoint(exitOffset);
         }
@@ -32,7 +36,7 @@ public class HideSpotInteractable : MonoBehaviour
 
     private void OnTriggerStay(Collider other)
     {
-        if (other.CompareTag("Player"))
+        if (other.CompareTag("Player") && playerInside)
         {
             SaveScript.isHidden = true;
         }
@@ -42,6 +46,7 @@ public class HideSpotInteractable : MonoBehaviour
     {
         if (other.CompareTag("Player") && !playerInside)
         {
+            if (ActiveLocker == this) ActiveLocker = null;
             SaveScript.isHidden = false;
         }
     }

@@ -29,6 +29,7 @@ public class ResumeMenu : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            if (SaveScript.inventoryOpen) return;
             if (MissionManager.Instance != null && MissionManager.Instance.isOverlayOpen) return;
             if (SaveScript.inventoryOpen) return;
 

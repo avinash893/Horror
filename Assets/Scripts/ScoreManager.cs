@@ -39,12 +39,20 @@ public class ScoreManager : MonoBehaviour
         popupCoroutine = StartCoroutine(ShowScorePopup(points, reason));
     }
 
+    public void ShowToast(string message)
+    {
+        OnScoreAdded(0, message);
+    }
+
     IEnumerator ShowScorePopup(int points, string reason)
     {
         scorePopupText.gameObject.SetActive(true);
-        scorePopupText.text = string.IsNullOrEmpty(reason)
-            ? string.Format("+{0}", points)
-            : string.Format("+{0}  {1}", points, reason.ToUpper());
+        if (points <= 0)
+            scorePopupText.text = string.IsNullOrEmpty(reason) ? "" : reason.ToUpper();
+        else if (string.IsNullOrEmpty(reason))
+            scorePopupText.text = string.Format("+{0}", points);
+        else
+            scorePopupText.text = string.Format("+{0}  {1}", points, reason.ToUpper());
 
         Color c = scorePopupText.color;
         c.a = 1f;

@@ -45,9 +45,21 @@ public class PickupScript : MonoBehaviour
     {
         if (SaveScript.isMenuActive || SaveScript.inventoryOpen) return;
 
+        // Always allow exiting active hiding locker cleanly with [E]
+        if (SaveScript.isHidden && HideSpotInteractable.ActiveLocker != null)
+        {
+            if (pickupPanel != null && pickupPanel.activeSelf) pickupPanel.SetActive(false);
+            ShowDoorHint("[E] Exit Hiding Locker");
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                HideSpotInteractable.ActiveLocker.ToggleHide(transform.root);
+            }
+            return;
+        }
+
         bool hitSomething = false;
 
-        if (Physics.SphereCast(transform.position, 0.25f, transform.forward, out hit, pickupDisplayDistance, ~excludeLayers))
+        if (SphereCastNonPlayer(transform.position, 0.25f, transform.forward, pickupDisplayDistance, ~excludeLayers, out hit))
         {
             if (Vector3.Distance(transform.position, hit.transform.position) <= pickupDisplayDistance)
             {
@@ -173,19 +185,36 @@ public class PickupScript : MonoBehaviour
         {
             if (SaveScript.Weaponid == 4 && SaveScript.currAmmo[4] > 0)
             {
-                if (Physics.SphereCast(transform.position, 0.14f, transform.forward, out gunHit, 250f, ~excludeLayers))
+                if (SphereCastNonPlayer(transform.position, 0.14f, transform.forward, 250f, ~excludeLayers, out gunHit))
                 {
                     ApplyBulletHit(gunHit, false);
                 }
             }
             else if (SaveScript.Weaponid == 5 && SaveScript.currAmmo[5] > 0)
             {
-                if (Physics.SphereCast(transform.position, 0.35f, transform.forward, out shotHits, 60f, ~excludeLayers))
+                if (SphereCastNonPlayer(transform.position, 0.35f, transform.forward, 60f, ~excludeLayers, out shotHits))
                 {
                     ApplyBulletHit(shotHits, true);
                 }
             }
         }
+    }
+
+    bool SphereCastNonPlayer(Vector3 origin, float radius, Vector3 dir, float maxDist, int mask, out RaycastHit bestHit)
+    {
+        bestHit = default(RaycastHit);
+        RaycastHit[] hits = Physics.SphereCastAll(origin, radius, dir, maxDist, mask, QueryTriggerInteraction.Collide);
+        if (hits == null || hits.Length == 0) return false;
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        for (int i = 0; i < hits.Length; i++)
+        {
+            var h = hits[i];
+            if (h.transform == null || h.transform.IsChildOf(transform.root)) continue;
+            if (h.collider != null && h.collider.isTrigger && h.collider.gameObject.layer == 2) continue;
+            bestHit = h;
+            return true;
+        }
+        return false;
     }
 
     void ApplyBulletHit(RaycastHit rh, bool isShotgun)

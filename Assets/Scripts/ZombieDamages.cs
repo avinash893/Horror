@@ -21,6 +21,7 @@ public class ZombieDamages : MonoBehaviour
 
     private bool death = false;
     private bool flameDeath = false;
+    private float lastMeleeHitTime = -10f;
 
     void Start()
     {
@@ -91,8 +92,38 @@ public class ZombieDamages : MonoBehaviour
                     {
                         TriggerDeath(false);
                     }
+                    if (WeaponUiManager.Instance != null) WeaponUiManager.Instance.FlashHitMarker();
                 }
             }
+        }
+    }
+
+    public void MeleeDamage(int dmg, Vector3 hitPoint, string weaponKind)
+    {
+        if (death || Time.time - lastMeleeHitTime < 0.32f) return;
+        lastMeleeHitTime = Time.time;
+
+        zombieHeath -= dmg;
+        if (bloodSplat != null) Instantiate(bloodSplat, hitPoint, transform.rotation);
+
+        if (damageZombie != null && damageSounds != null && damageSounds.Length > 0 && damageSounds[0] != null)
+        {
+            damageZombie.PlayOneShot(damageSounds[0], 0.85f);
+        }
+
+        var zParent = GetComponentInParent<Zombie>();
+        if (zParent != null) zParent.isAngry = true;
+
+        if (WeaponUiManager.Instance != null) WeaponUiManager.Instance.FlashHitMarker();
+
+        if (zombieHeath <= 0)
+        {
+            TriggerDeath(false);
+        }
+        else if (zombieAnim != null)
+        {
+            if (weaponKind == "axe") zombieAnim.SetTrigger("AxeReact");
+            else zombieAnim.SetTrigger("React");
         }
     }
 
@@ -105,6 +136,7 @@ public class ZombieDamages : MonoBehaviour
 
         var zParent = GetComponentInParent<Zombie>();
         if (zParent != null) zParent.isAngry = true;
+        if (WeaponUiManager.Instance != null) WeaponUiManager.Instance.FlashHitMarker();
 
         if (zombieHeath <= 0)
         {
@@ -122,6 +154,7 @@ public class ZombieDamages : MonoBehaviour
         zombieHeath -= 110;
 
         if (bloodSplat != null) Instantiate(bloodSplat, hitPoint, transform.rotation);
+        if (WeaponUiManager.Instance != null) WeaponUiManager.Instance.FlashHitMarker();
 
         if (zombieHeath <= 0)
         {

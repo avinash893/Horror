@@ -1,191 +1,193 @@
-using System.Collections;
-using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Rendering.PostProcessing;
 
 public class modeChange : MonoBehaviour
 {
-    // Start is called before the first frame update
     private PostProcessVolume vol;
     public PostProcessProfile std;
     public PostProcessProfile NightVision;
     public PostProcessProfile inventory;
     private Light Flashlight;
+
     [Header("Overlays")]
     public GameObject nightVisionOverlay;
     public GameObject FlOverlay;
     private bool NightSwitch = false;
     private bool FlashLightOnn = false;
     public GameObject InventoryMenu;
-
-
     public GameObject combinePannel;
-
     public GameObject Pointer;
 
-
-
-
+    private Camera playerCam;
 
     void Start()
     {
-       vol=GetComponent<PostProcessVolume>();
-        vol.profile = std;
-         Flashlight = GameObject.Find("FlashLight").GetComponent<Light>();
-         Flashlight.enabled = false;
-        nightVisionOverlay.SetActive(false);
-    InventoryMenu.SetActive(false);
+        vol = GetComponent<PostProcessVolume>();
+        if (vol != null && std != null) vol.profile = std;
+        playerCam = GetComponent<Camera>();
 
+        var flGo = GameObject.Find("FlashLight");
+        if (flGo != null)
+        {
+            Flashlight = flGo.GetComponent<Light>();
+            if (Flashlight != null) Flashlight.enabled = false;
+        }
+        if (nightVisionOverlay != null) nightVisionOverlay.SetActive(false);
+        if (FlOverlay != null) FlOverlay.SetActive(false);
+        if (InventoryMenu != null) InventoryMenu.SetActive(false);
+    }
 
-}
-
-    // Update is called once per frame
     void Update()
     {
-        if(Input.GetKeyDown(KeyCode.N))
-        {
-            if (SaveScript.inventoryOpen == false)
-                if (NightSwitch == false)
-                {
-                    {
-                        vol.profile = NightVision;
-                        nightVisionOverlay.SetActive(true);
-                        NightSwitch = true;
-                        NigthVisionoff();
+        if (SaveScript.isMenuActive) return;
+        bool fieldLogOpen = MissionManager.Instance != null && MissionManager.Instance.isOverlayOpen;
+        if (fieldLogOpen) return;
 
-                    }
-                }
-                else if (NightSwitch == true)
-                {
-                    vol.profile = std;
-                    nightVisionOverlay.SetActive(false);
-                    nightVisionOverlay.GetComponent<NightVision>().stopDrain();
-                    this.gameObject.GetComponent<Camera>().fieldOfView = 60;
-                    NightSwitch = false;
-
-                }
-        }
-        if (NightSwitch == true) 
+        // Inventory toggle [I], or [Escape] when inventory is already open
+        if (Input.GetKeyDown(KeyCode.I))
         {
-            NigthVisionoff();
-        
+            if (!SaveScript.inventoryOpen && !SaveScript.isHidden) OpenInventory();
+            else if (SaveScript.inventoryOpen) CloseInventory();
         }
-        if(FlashLightOnn == true)
+        else if (SaveScript.inventoryOpen && Input.GetKeyDown(KeyCode.Escape))
         {
-            if (FlOverlay.GetComponent<FlScript>().batteryPower <= 0) FlashLifghtOff();
+            CloseInventory();
         }
 
+        if (SaveScript.inventoryOpen) return;
 
-
-        if (Input.GetKeyDown(KeyCode.I)) 
+        // Night Vision [N]
+        if (Input.GetKeyDown(KeyCode.N) && nightVisionOverlay != null)
         {
-            if (SaveScript.inventoryOpen == false)
+            if (!NightSwitch)
             {
-
-
-                vol.profile = inventory;
-                InventoryMenu.SetActive(true);
-                SaveScript.inventoryOpen = true;
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-                Pointer.SetActive(false);
-
-
-                if (FlashLightOnn == true)
+                var nv = nightVisionOverlay.GetComponent<NightVision>();
+                if (nv != null && nv.batteryPower > 0f)
                 {
-                    FlashLifghtOff();
-                    FlOverlay.GetComponent<FlScript>().stopDrain();
-                    FlOverlay.SetActive(false);
-                    FlashLightOnn = false;
+                    if (vol != null && NightVision != null) vol.profile = NightVision;
+                    nightVisionOverlay.SetActive(true);
+                    NightSwitch = true;
                 }
-                if (NightSwitch == true)
+                else if (ScoreManager.Instance != null)
                 {
-                    nightVisionOverlay.SetActive(false);
-                    nightVisionOverlay.GetComponent<NightVision>().stopDrain();
-                    this.gameObject.GetComponent<Camera>().fieldOfView = 60;
-                    NightSwitch = false;
-
+                    ScoreManager.Instance.ShowToast("NIGHT VISION BATTERY DEPLETED");
                 }
             }
-            else if (SaveScript.inventoryOpen == true)
+            else
             {
-                Cursor.lockState = CursorLockMode.Locked;
-                Pointer.SetActive(true);
-                vol.profile = std;
-                combinePannel.SetActive(false);
-                InventoryMenu.SetActive(false);
-                SaveScript.inventoryOpen = false;  
+                TurnOffNightVision();
             }
-
         }
 
-
-
-        //for flashlight
-
-        if (Input.GetKeyDown(KeyCode.F)) 
+        if (NightSwitch)
         {
-            if (SaveScript.inventoryOpen == false)
-            {
-                if (FlOverlay == null)
-                {
-                    Debug.LogError("flashlightOverlay is not assigned in the Inspector.");
-                    return;
-                }
-            }
-
-
-            if (FlashLightOnn == false) 
-            { 
-                FlOverlay.SetActive(true);
-                Flashlight.enabled = true;
-                FlashLightOnn = true;
-                if (FlOverlay.GetComponent<FlScript>().batteryPower <= 0) FlashLifghtOff();
-            }
-            else if(FlashLightOnn == true)
-            {
-                FlashLifghtOff();
-                FlOverlay.GetComponent<FlScript>().stopDrain();
-                FlOverlay.SetActive(false);
-                FlashLightOnn = false;
-            }
+            CheckNightVisionBattery();
         }
 
-
-        if(NightVision == true)
+        // Flashlight [F]
+        if (Input.GetKeyDown(KeyCode.F))
         {
-            NigthVisionoff();
+            if (!FlashLightOnn)
+            {
+                TurnOnFlashlight();
+            }
+            else
+            {
+                TurnOffFlashlight();
+            }
         }
-        
+
+        if (FlashLightOnn && FlOverlay != null)
+        {
+            var flScript = FlOverlay.GetComponent<FlScript>();
+            if (flScript != null && flScript.batteryPower <= 0f)
+            {
+                TurnOffFlashlight();
+            }
+        }
     }
 
-
-
-
-    private void NigthVisionoff()
+    private void OpenInventory()
     {
-        if (nightVisionOverlay.GetComponent<NightVision>().batteryPower <= 0)
+        if (vol != null && inventory != null) vol.profile = inventory;
+        if (InventoryMenu != null) InventoryMenu.SetActive(true);
+        SaveScript.inventoryOpen = true;
+        FirstPersonController.InventorySwitchOn = true;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        if (Pointer != null) Pointer.SetActive(false);
+
+        if (FlashLightOnn) TurnOffFlashlight();
+        if (NightSwitch) TurnOffNightVision();
+    }
+
+    private void CloseInventory()
+    {
+        if (combinePannel != null) combinePannel.SetActive(false);
+        if (InventoryMenu != null) InventoryMenu.SetActive(false);
+        SaveScript.inventoryOpen = false;
+        FirstPersonController.InventorySwitchOn = false;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        if (Pointer != null) Pointer.SetActive(true);
+
+        if (vol != null && std != null)
         {
             vol.profile = std;
-            nightVisionOverlay.SetActive(false);
-            NightSwitch = !NightSwitch;
-            this.gameObject.GetComponent<Camera>().fieldOfView = 60;
-
+            if (InfectionVisualEffect.Instance != null) InfectionVisualEffect.Instance.RefreshVolumeSettings();
         }
     }
-    private void FlashLifghtOff()
+
+    private void CheckNightVisionBattery()
     {
-        
-        
-           
-            Flashlight.enabled = false;
-            FlOverlay.GetComponent<FlScript>().stopDrain();
-            FlashLightOnn =!FlashLightOnn;
+        if (nightVisionOverlay == null) return;
+        var nv = nightVisionOverlay.GetComponent<NightVision>();
+        if (nv != null && nv.batteryPower <= 0f)
+        {
+            TurnOffNightVision();
+        }
+    }
+
+    private void TurnOffNightVision()
+    {
+        if (nightVisionOverlay != null)
+        {
+            var nv = nightVisionOverlay.GetComponent<NightVision>();
+            if (nv != null) nv.stopDrain();
+            nightVisionOverlay.SetActive(false);
+        }
+        NightSwitch = false;
+        if (playerCam != null) playerCam.fieldOfView = 60f;
+        if (vol != null && std != null)
+        {
+            vol.profile = std;
+            if (InfectionVisualEffect.Instance != null) InfectionVisualEffect.Instance.RefreshVolumeSettings();
+        }
+    }
+
+    private void TurnOnFlashlight()
+    {
+        if (FlOverlay == null || Flashlight == null) return;
+        var flScript = FlOverlay.GetComponent<FlScript>();
+        if (flScript != null && flScript.batteryPower <= 0f)
+        {
+            if (ScoreManager.Instance != null) ScoreManager.Instance.ShowToast("FLASHLIGHT BATTERY DEPLETED");
+            return;
+        }
+        FlOverlay.SetActive(true);
+        Flashlight.enabled = true;
+        FlashLightOnn = true;
+    }
+
+    private void TurnOffFlashlight()
+    {
+        if (Flashlight != null) Flashlight.enabled = false;
+        if (FlOverlay != null)
+        {
+            var flScript = FlOverlay.GetComponent<FlScript>();
+            if (flScript != null) flScript.stopDrain();
             FlOverlay.SetActive(false);
-        
-
-
-
+        }
+        FlashLightOnn = false;
     }
 }

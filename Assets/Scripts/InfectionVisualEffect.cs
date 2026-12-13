@@ -51,23 +51,30 @@ public class InfectionVisualEffect : MonoBehaviour
 
         if (postProcessVolume != null && postProcessVolume.profile != null)
         {
-            postProcessVolume.profile.TryGetSettings(out dof);
-            postProcessVolume.profile.TryGetSettings(out chromaticAberration);
-            postProcessVolume.profile.TryGetSettings(out lensDistortion);
-            postProcessVolume.profile.TryGetSettings(out vignette);
+            RefreshVolumeSettings();
+        }
+    }
 
-            // Start completely crisp and sharp while healthy (<= 90% infection)
-            if (dof != null) dof.enabled.value = false;
-            if (chromaticAberration != null)
-            {
-                chromaticAberration.enabled.value = true;
-                chromaticAberration.intensity.value = 0f;
-            }
-            if (lensDistortion != null)
-            {
-                lensDistortion.enabled.value = true;
-                lensDistortion.intensity.value = 0f;
-            }
+    public void RefreshVolumeSettings()
+    {
+        if (postProcessVolume == null || postProcessVolume.profile == null) return;
+
+        postProcessVolume.profile.TryGetSettings(out dof);
+        postProcessVolume.profile.TryGetSettings(out chromaticAberration);
+        postProcessVolume.profile.TryGetSettings(out lensDistortion);
+        postProcessVolume.profile.TryGetSettings(out vignette);
+
+        bool extremeInfection = Mathf.Clamp(SaveScript.infection, 0f, 100f) > blurStartThreshold;
+        if (dof != null && !extremeInfection) dof.enabled.value = false;
+        if (chromaticAberration != null)
+        {
+            chromaticAberration.enabled.value = true;
+            if (!extremeInfection) chromaticAberration.intensity.value = 0f;
+        }
+        if (lensDistortion != null)
+        {
+            lensDistortion.enabled.value = true;
+            if (!extremeInfection) lensDistortion.intensity.value = 0f;
         }
     }
 

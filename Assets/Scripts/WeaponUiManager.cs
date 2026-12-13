@@ -6,6 +6,8 @@ using TMPro;
 
 public class WeaponUiManager : MonoBehaviour
 {
+    public static WeaponUiManager Instance;
+
     public GameObject pistolPanel, shotGunPanel, sprayPanel;
     public Text pistolTotAmmo;
     public Text shotGunTotAmmo;
@@ -15,6 +17,9 @@ public class WeaponUiManager : MonoBehaviour
     [Header("RE-Style Unified Weapon Readout")]
     public TextMeshProUGUI weaponNameHud;
     public TextMeshProUGUI weaponAmmoHud;
+
+    private Graphic crosshairGraphic;
+    private Coroutine hitMarkerCoroutine;
 
     private static readonly string[] WeaponNames = {
         "COMBAT KNIFE",
@@ -28,9 +33,33 @@ public class WeaponUiManager : MonoBehaviour
         "MOLOTOV COCKTAIL"
     };
 
+    void Awake()
+    {
+        Instance = this;
+    }
+
     void Start()
     {
         HideAllPanels();
+        var sp = GameObject.Find("ScreenPointer");
+        if (sp != null) crosshairGraphic = sp.GetComponent<Graphic>();
+    }
+
+    public void FlashHitMarker()
+    {
+        if (crosshairGraphic == null) return;
+        if (hitMarkerCoroutine != null) StopCoroutine(hitMarkerCoroutine);
+        hitMarkerCoroutine = StartCoroutine(HitMarkerRoutine());
+    }
+
+    IEnumerator HitMarkerRoutine()
+    {
+        crosshairGraphic.rectTransform.localScale = new Vector3(2.4f, 2.4f, 1f);
+        crosshairGraphic.color = new Color(0.85f, 0.25f, 0.25f, 1f);
+        yield return new WaitForSeconds(0.11f);
+        crosshairGraphic.rectTransform.localScale = Vector3.one;
+        crosshairGraphic.color = Color.white;
+        hitMarkerCoroutine = null;
     }
 
     void HideAllPanels()

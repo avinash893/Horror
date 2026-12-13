@@ -86,6 +86,8 @@ public class SaveScript : MonoBehaviour
         bottlePos = Vector3.zero;
         isHidden = false;
         zombiesInGameAmt = 0;
+        HideSpotInteractable.ActiveLocker = null;
+        CheckpointZone.ResetAll();
 
         LoadHighScores();
     }
